@@ -1,0 +1,21 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Scan box · Media Ingest Station</title><link rel="stylesheet" href="/static/mis.css"><script defer src="/static/scan.js"></script></head>
+<body class="phone"><main><header><h1>Scan box</h1><a href="/">Dashboard</a></header>
+<form id="scan">
+<label>Barcode<input id="barcode" name="barcode" required inputmode="numeric" pattern="[0-9]{6,14}" autocomplete="off"></label>
+<div class="buttons"><button type="button" id="scan-camera">Use camera</button><button type="button" id="lookup">Look up barcode</button></div>
+<video id="preview" playsinline muted hidden></video>
+<label id="matches" hidden>Matching releases<select id="candidates"></select></label>
+<label>Front of box<input type="file" name="front" accept="image/jpeg,image/png,image/webp" capture="environment" required></label>
+<label>Back of box<input type="file" name="back" accept="image/jpeg,image/png,image/webp" capture="environment" required></label>
+<button type="button" id="read-box">Read box photos</button>
+<details id="evidence" hidden><summary>Text from box</summary><pre id="ocr"></pre></details>
+<label>Title<input name="title" required maxlength="150"></label>
+<label>Media<select name="media_type"><option value="movie">Movie</option><option value="tv">TV</option><option value="music">Music CD</option><option value="audiobook">Audiobook CD</option><option value="other">Other · catalogue only</option></select></label>
+<label id="creator" hidden>Artist or author<input name="creator" maxlength="150"></label>
+<div class="pair"><label>Year<input name="year" type="number" min="1880" max="2200"></label><label id="season" hidden>Season<input name="season" type="number" min="0" max="999"></label><label id="runtime">Box runtime (minutes)<input name="runtime" type="number" min="1" max="900"></label></div>
+<div class="pair"><label>Starting disc<input name="first_disc" type="number" min="1" max="999" value="1" required></label><label>Discs to ingest<input name="disc_count" type="number" min="1" max="999" value="1" required></label></div>
+<button type="submit">Save box and arm drives</button>
+</form><p id="message" role="status"></p><button id="disarm" type="button">Disarm drives</button>
+</main></body></html>

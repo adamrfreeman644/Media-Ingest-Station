@@ -1,0 +1,12 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Media Ingest Station</title><link rel="stylesheet" href="/static/mis.css"><script defer src="/static/dashboard.js"></script></head>
+<body class="wall">
+<section class="kiosk" aria-label="Immich Kiosk"><p id="kiosk-empty">Immich Kiosk URL is unset.</p><iframe id="kiosk" title="Immich Kiosk" hidden></iframe></section>
+<section class="camera" aria-label="X1C camera"><p id="camera-empty">X1C camera URL is unset.</p><iframe id="camera" title="X1C printer camera" hidden></iframe></section>
+<aside class="bay-panel">
+<header><h1>Drive bays</h1><a href="/scan">Scan box</a></header>
+<p id="status" role="status"></p><div id="drives"></div><p id="recent"></p>
+<section id="reviews" hidden><h2>Needs review</h2><div id="review-list"></div><div id="review-form"></div></section>
+</aside>
+</body></html>

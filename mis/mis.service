@@ -1,0 +1,19 @@
+[Unit]
+Description=Media Ingest Station
+After=network-online.target
+Wants=network-online.target
+RequiresMountsFor=/mnt/ripping /mnt/media
+
+[Service]
+Type=simple
+User=mis
+SupplementaryGroups=cdrom
+WorkingDirectory=/opt/mis
+EnvironmentFile=/etc/mis.env
+ExecStart=/opt/mis/.venv/bin/python -m uvicorn mis.app:app --host 0.0.0.0 --port 8090
+Restart=on-failure
+StateDirectory=mis
+NoNewPrivileges=true
+
+[Install]
+WantedBy=multi-user.target
