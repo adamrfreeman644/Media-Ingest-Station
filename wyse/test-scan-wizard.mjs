@@ -49,7 +49,7 @@ get('barcode').value='123';await click('clear-barcode');assert.equal(get('barcod
 await click('manual');assert.equal(get('p1').hidden,false);
 await click('back');assert.equal(get('p0').hidden,false);
 get('barcode').value='123456789012';
-await get('lookup').handlers.submit({preventDefault(){}});
+await get('barcode').handlers.keydown({key:'Enter',preventDefault(){}});
 assert.equal(get('candidates').children.length,1);
 get('candidates').children[0].handlers.click();
 assert.equal(get('p1').hidden,false);
