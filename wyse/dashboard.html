@@ -1786,7 +1786,7 @@ html[data-theme] .drive.ripping .progress-pct,html[data-theme] .drive.complete .
  }
  function closeDrive(restore=true){id('genericModal').classList.add('hidden');selected='';lastDetail='';if(restore)lastOverlayFocus?.focus();}
  function openWizard(letter){
-  wizardReturn={el:selected?lastOverlayFocus:document.activeElement,drive:L.includes(letter)?letter:''};closeDrive(false);closeMenu();const dialog=id('addDiscWizard'), frame=id('wizardFrame');frame.src='/scan?embedded=1'+(L.includes(letter)?'&drive='+letter:'');if(!dialog.open)dialog.showModal();id('closeWizard').focus();
+  wizardReturn={el:selected?lastOverlayFocus:document.activeElement,drive:L.includes(letter)?letter:''};closeDrive(false);closeMenu();const dialog=id('addDiscWizard'), frame=id('wizardFrame');frame.src='/scan?embedded=1&theme='+document.documentElement.dataset.theme+(L.includes(letter)?'&drive='+letter:'');if(!dialog.open)dialog.showModal();id('closeWizard').focus();
  }
  const closeWizard=()=>{const d=id('addDiscWizard');if(d.open)d.close()};
  id('addDiscWizard').addEventListener('close',()=>{id('wizardFrame').removeAttribute('src');const returnTo=wizardReturn?.drive?q('.drive[data-drive="'+wizardReturn.drive+'"]'):wizardReturn?.el;(returnTo||id('addDisc')).focus();wizardReturn=null;refresh();});
