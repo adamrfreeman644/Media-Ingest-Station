@@ -1587,7 +1587,7 @@ html[data-theme] .drive.ripping .progress-pct,html[data-theme] .drive.complete .
 
 
 /* Wyse integration only: the rest is the Rip Remote v0.25.27 source CSS. */
-#addDisc{white-space:nowrap} .rip-actual-progress{display:block;width:100%;height:8px;accent-color:var(--accent)} .rip-progress-header{display:flex;align-items:center;justify-content:space-between;font-size:11px}.rip-disc-wizard{position:fixed;inset:0;width:100%;max-width:none;height:100%;height:100dvh;max-height:none;margin:0;padding:0;border:0;overflow:hidden;background:var(--bg);color:var(--text);z-index:10000}.rip-disc-wizard::backdrop{background:var(--bg)}.rip-disc-wizard iframe{width:100%;height:100%;border:none;display:block}.wizard-dismiss{position:absolute;bottom:calc(12px + env(safe-area-inset-bottom));right:16px;z-index:1}.rip-live-report{position:fixed;left:12px;bottom:12px;max-width:calc(100% - 24px);padding:9px 14px;border:1px solid var(--line);background:var(--panel);color:var(--text);z-index:8000}.settings-input-field{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:8px 0}.settings-input-field select{min-width:110px}.setting-row{display:flex;align-items:center;justify-content:space-between;gap:12px}.setting-row .detail{flex:1;min-width:0}.setting-row .v{overflow-wrap:anywhere}.drive-detail-body{padding-top:10px}.rip-disc-wizard:not([open]){display:none}
+#addDisc{white-space:nowrap} .rip-actual-progress{display:block;width:100%;height:8px;accent-color:var(--accent)} .rip-progress-header{display:flex;align-items:center;justify-content:space-between;font-size:11px}.rip-disc-wizard{position:fixed;inset:0;width:100%;max-width:none;height:100%;height:100dvh;max-height:none;margin:0;padding:0;border:0;overflow:hidden;background:var(--bg);color:var(--text);z-index:10000}.rip-disc-wizard::backdrop{background:var(--bg)}.rip-disc-wizard iframe{width:100%;height:100%;border:none;display:block}.rip-live-report{position:fixed;left:12px;bottom:12px;max-width:calc(100% - 24px);padding:9px 14px;border:1px solid var(--line);background:var(--panel);color:var(--text);z-index:8000}.settings-input-field{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:8px 0}.settings-input-field select{min-width:110px}.setting-row{display:flex;align-items:center;justify-content:space-between;gap:12px}.setting-row .detail{flex:1;min-width:0}.setting-row .v{overflow-wrap:anywhere}.drive-detail-body{padding-top:10px}.rip-disc-wizard:not([open]){display:none}
 
 
 </style><style>
@@ -1605,6 +1605,28 @@ html[data-theme] .drive.ripping .progress-pct,html[data-theme] .drive.complete .
 #driveGrid.single-column { --wyse-drive-height: 103px; }
 @media (max-width: 599px) {
   #driveGrid { scrollbar-gutter: auto; }
+}
+
+:root{--wyse-control-radius:10px;--wyse-control-height:44px;--wyse-primary:#005fb8;--wyse-primary-ink:#fff}
+html[data-theme="dark"]{--wyse-primary:#8bc0ff;--wyse-primary-ink:#10243a}
+:where(.primary,.secondary,.close-btn,.drive-popup-btn,#addDisc,#mobileNavToggle,.settings-side-item,.settings-search-result) {
+  min-height:var(--wyse-control-height);
+}
+#addDisc,#mobileNavToggle,#genericModal .close-btn,#settingsBackHeader,
+#overlay :is(.primary,.secondary,.stepper-btn,.settings-side-item,.settings-search-result),
+#genericModal .drive-popup-btn,.mobile-nav-menu button{border-radius:var(--wyse-control-radius)!important}
+#addDisc,#settingsApply,#genericModal .drive-popup-btn.primary-action{
+  background:var(--wyse-primary)!important;border-color:var(--wyse-primary)!important;
+  color:var(--wyse-primary-ink)!important;font-weight:700!important
+}
+#genericModal .drive-popup-btn:not(.primary-action):not(.danger-action) {
+  background:var(--panel)!important;border-color:var(--line)!important;color:var(--text)!important;
+}
+#genericModal .popup-secondary-actions{grid-template-columns:repeat(auto-fit,minmax(min(100%,120px),1fr))}
+#genericModal .popup-secondary-actions .danger-action:only-child{grid-column:auto}
+#overlay .read-only-settings .settings-window-footer{display:none}
+#addDisc:focus-visible,#mobileNavToggle:focus-visible,#overlay button:focus-visible,#genericModal button:focus-visible{
+  outline:2px solid var(--accent);outline-offset:2px
 }
 </style>
 </head><body><div class="app">
@@ -1670,7 +1692,7 @@ html[data-theme] .drive.ripping .progress-pct,html[data-theme] .drive.complete .
     <div id="genericModalBody"></div>
   </div>
 </div>
-<dialog id="addDiscWizard" aria-label="Add Disc" class="rip-disc-wizard"><button class="close-btn wizard-dismiss" id="closeWizard" type="button">Close</button><iframe id="wizardFrame" title="Add Disc" allow="camera 'self'; fullscreen 'self'"></iframe></dialog>
+<dialog id="addDiscWizard" aria-label="Add Disc" class="rip-disc-wizard"><iframe id="wizardFrame" title="Add Disc"></iframe></dialog>
 <div id="liveReport" class="rip-live-report" role="status" hidden></div>
 <script>
 'use strict';
@@ -1774,9 +1796,8 @@ html[data-theme] .drive.ripping .progress-pct,html[data-theme] .drive.complete .
    less.append(action('eject',['disc-ready','ready','loaded','complete','completed'].includes(state)?'Eject disc':'Open tray','warning-action',()=>act(letter,'eject'),actionPending||state==='tray-open'));
    if(!['complete','completed','failed','error','cancelled'].includes(state))less.append(action('close','Close tray','',()=>act(letter,'close'),actionPending));}
   if(busy)less.append(action('cancel','Cancel rip','danger-action',()=>act(letter,'cancel'),!trayControls(x)||actionPending||state==='cancelling'));
-  less.append(action('dismiss','Close','dismiss-action',()=>closeDrive()));
-  actions.append(less);
-  put(content,rows,actions);
+  if(less.childElementCount)actions.append(less);
+  if(actions.childElementCount)put(content,rows,actions);else put(content,rows);
   if(focus)for(const button of [...actions.children,...less.children])if(button.dataset.popupAction===focus&&!button.disabled)button.focus({preventScroll:true});
  }
  function openDrive(letter){
@@ -1786,7 +1807,7 @@ html[data-theme] .drive.ripping .progress-pct,html[data-theme] .drive.complete .
  }
  function closeDrive(restore=true){id('genericModal').classList.add('hidden');selected='';lastDetail='';if(restore)lastOverlayFocus?.focus();}
  function openWizard(letter){
-  wizardReturn={el:selected?lastOverlayFocus:document.activeElement,drive:L.includes(letter)?letter:''};closeDrive(false);closeMenu();const dialog=id('addDiscWizard'), frame=id('wizardFrame');frame.src='/scan?embedded=1&theme='+document.documentElement.dataset.theme+(L.includes(letter)?'&drive='+letter:'');if(!dialog.open)dialog.showModal();id('closeWizard').focus();
+  wizardReturn={el:selected?lastOverlayFocus:document.activeElement,drive:L.includes(letter)?letter:''};closeDrive(false);closeMenu();const dialog=id('addDiscWizard'), frame=id('wizardFrame');frame.src='/scan?embedded=1&theme='+document.documentElement.dataset.theme+(L.includes(letter)?'&drive='+letter:'');if(!dialog.open)dialog.showModal();
  }
  const closeWizard=()=>{const d=id('addDiscWizard');if(d.open)d.close()};
  id('addDiscWizard').addEventListener('close',()=>{id('wizardFrame').removeAttribute('src');const returnTo=wizardReturn?.drive?q('.drive[data-drive="'+wizardReturn.drive+'"]'):wizardReturn?.el;(returnTo||id('addDisc')).focus();wizardReturn=null;refresh();});
@@ -1802,7 +1823,8 @@ html[data-theme] .drive.ripping .progress-pct,html[data-theme] .drive.complete .
  function settingsContent(){
   const d=groups.find(g=>g[0]===settingsPage)||groups[0];id('drawerTitle').textContent=d[2];
   const out=id('settingsContent'), crumbs=id('settingsBreadcrumbs');
-  if(settingsPage==='home')put(crumbs);else put(crumbs,b('Settings','',()=>openSettings('home')),e('span','','›'),e('span','',d[2]));
+  id('settingsBackHeader').setAttribute('aria-label',settingsPage==='home'?'Back to Dashboard':'Back to Dashboard settings');
+  if(settingsPage==='home')put(crumbs);else put(crumbs,e('span','','Settings'),e('span','','›'),e('span','',d[2]));
   if(settingsPage==='home'){
    put(crumbs,e('span','','Settings'),e('span','','›'),e('span','','Dashboard'));
    const size=e('div','grid-stepper-list'), cols=draft.columns||(innerWidth<=1000?1:innerWidth<=1450?2:4), rows=Math.max(draft.rows,Math.ceil(4/cols));
@@ -1822,19 +1844,19 @@ html[data-theme] .drive.ripping .progress-pct,html[data-theme] .drive.complete .
    const gap=select('Tile spacing',[[60,'Compact'],[100,'Standard'],[140,'Wide']],'spacing',Number);
    put(out,group('Appearance',theme),group('Dashboard layout',gap));
   }else if(settingsPage==='drives'){
-   const set=ds().map(x=>{const row=e('div','setting-row');row.append(detail('Drive '+x.id,str(x.device)||'No device reported'));row.append(b('Details','secondary',()=>openDrive(x.id)));return row});
+   const set=ds().map(x=>{const row=e('div','setting-row');row.append(detail('Drive '+x.id,str(x.device)||'No device reported'));const open=b('Details','secondary',()=>openDrive(x.id));open.setAttribute('aria-label','Drive '+x.id+' details');row.append(open);return row});
    put(out,group('Drive mapping',e('p','note','The A–D assignments come from the Wyse’s physical port configuration.'),...set));
   }else if(settingsPage==='storage'){
    const s=data?.storage||{};put(out,group('Ripping storage',detail('Availability',s.ok===true?'Ready':s.ok===false?'Unavailable':'Not reported'),detail('Free space',cap(s.free_bytes)),detail('Capacity',cap(s.total_bytes))));
   }else{
-   put(out,group('Disc handling',e('p','note','Add Disc guides barcode lookup and rip details. Select a drive, then press RIP to start.'),b('Add Disc','primary',()=>openWizard())));
+   put(out,group('Disc handling',e('p','note','Use Add Disc in the header to scan a barcode or enter a title. Select a drive, then press RIP to start.')));
   }
  }
- function dirty(){const changed=JSON.stringify(prefs)!==JSON.stringify(draft);id('settingsApply').disabled=!changed;id('settingsDiscard').disabled=!changed;id('settingsSaveState').textContent=changed?'Unsaved appearance changes':'Appearance changes apply after saving on this device'}
+ function dirty(){const changed=JSON.stringify(prefs)!==JSON.stringify(draft);q('.settings-window').classList.toggle('read-only-settings',!changed&&!['home','appearance'].includes(settingsPage));id('settingsApply').disabled=!changed;id('settingsDiscard').disabled=!changed;id('settingsSaveState').textContent=changed?'Unsaved appearance changes':'Appearance changes apply after saving on this device'}
  function openSettings(k){settingsPage=groups.some(x=>x[0]===k)?k:'home';id('settingsCategory').value=settingsPage;id('settingsSearch').value='';id('settingsSearchPanel').classList.add('hidden');for(const a of id('settingsSidebar').children){a.classList.toggle('active',a.dataset.key===settingsPage);a.setAttribute('aria-current',a.dataset.key===settingsPage?'page':'false');}settingsContent();dirty()}
  for(const [k,i,t] of groups){const o=e('option','',t);o.value=k;id('settingsCategory').append(o);const a=b(i+' '+t,'settings-side-item',()=>openSettings(k));a.dataset.key=k;id('settingsSidebar').append(a)}
  id('settingsCategory').addEventListener('change',()=>openSettings(id('settingsCategory').value));
- id('settingsSearch').addEventListener('input',ev=>{const term=ev.target.value.trim().toLowerCase(),panel=id('settingsSearchPanel');panel.classList.toggle('hidden',!term);if(!term)return;const matched=groups.slice(1).filter(g=>(g[2]+' '+g[3]).toLowerCase().includes(term));id('settingsSearchStatus').textContent=matched.length?matched.length+' result(s)':'No matching settings';put(id('settingsSearchResults'),...matched.map(([k,i,t])=>b(i+' '+t,'settings-search-result',()=>openSettings(k))));});
+ id('settingsSearch').addEventListener('input',ev=>{const term=ev.target.value.trim().toLowerCase(),panel=id('settingsSearchPanel');panel.classList.toggle('hidden',!term);if(!term)return;const matched=groups.filter(g=>(g[2]+' '+g[3]).toLowerCase().includes(term));id('settingsSearchStatus').textContent=matched.length?matched.length+' result(s)':'No matching settings';put(id('settingsSearchResults'),...matched.map(([k,i,t])=>b(i+' '+t,'settings-search-result',()=>openSettings(k))));});
  id('settingsBackHeader').addEventListener('click',()=>settingsPage==='home'?goto('dashboard'):openSettings('home'));
  id('settingsDiscard').addEventListener('click',()=>{draft={...prefs};settingsContent();dirty();});
  id('settingsApply').addEventListener('click',()=>{prefs=normalize(draft);try{localStorage.setItem('wyse-rip-legacy-appearance',JSON.stringify(prefs))}catch{}layout();redraw();dirty();});
@@ -1852,7 +1874,7 @@ html[data-theme] .drive.ripping .progress-pct,html[data-theme] .drive.complete .
  id('mobileNavMenu').addEventListener('click',ev=>{const route=ev.target.closest('[data-app-route]');if(route)goto(route.dataset.appRoute);});
  q('#genericModal .close-btn').addEventListener('click',()=>closeDrive());
  id('genericModal').addEventListener('click',ev=>{if(ev.target===id('genericModal'))closeDrive()});
- id('closeWizard').addEventListener('click',closeWizard);id('addDisc').addEventListener('click',()=>openWizard());
+ id('addDisc').addEventListener('click',()=>openWizard());
  addEventListener('keydown',ev=>{if(ev.key!=='Escape'||id('addDiscWizard').open)return;if(selected)closeDrive();else closeMenu()});
  addEventListener('resize',layout);addEventListener('hashchange',()=>view(location.hash.slice(1)));
  async function refresh(){
