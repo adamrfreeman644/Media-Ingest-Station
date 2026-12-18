@@ -1,21 +1,30 @@
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Scan box · Media Ingest Station</title><link rel="stylesheet" href="/static/mis.css"><script defer src="/static/scan.js"></script></head>
+<title>Scan box · Media Ingest Station</title><link rel="stylesheet" href="/static/mis.css"><script defer src="/static/scan.js"></script><script defer src="/static/scan-drives.js"></script><style>.scan-type-badge{display:inline-block;border:1px solid currentColor;border-radius:999px;padding:.15em .5em;margin:.25em .5em .25em 0}</style></head>
 <body class="phone"><main><header><h1>Scan box</h1><a href="/">Dashboard</a></header>
+<p id="drive-selection" role="status"></p>
 <form id="scan">
-<label>Barcode<input id="barcode" name="barcode" required inputmode="numeric" pattern="[0-9]{6,14}" autocomplete="off"></label>
-<div class="buttons"><button type="button" id="scan-camera">Use camera</button><button type="button" id="lookup">Look up barcode</button></div>
+<label><input type="checkbox" id="manual" name="manual"> Manual entry (barcode and box photos optional)</label>
+<label>Barcode or ISBN<input id="barcode" name="barcode" required inputmode="text" pattern="[0-9Xx \-]{6,24}" autocomplete="off"></label>
+<div class="buttons"><button type="button" id="scan-camera">Use camera</button><button type="button" id="lookup">Look up barcode</button><button type="reset" id="clear-scan">Clear / rescan</button></div>
 <video id="preview" playsinline muted hidden></video>
-<label id="matches" hidden>Matching releases<select id="candidates"></select></label>
+<section id="matches" hidden aria-labelledby="matches-label"><h2 id="matches-label">Matching releases</h2>
+<ul id="candidate-details"></ul><button type="button" id="candidate-manual">None of these: enter manually</button></section>
 <label>Front of box<input type="file" name="front" accept="image/jpeg,image/png,image/webp" capture="environment" required></label>
 <label>Back of box<input type="file" name="back" accept="image/jpeg,image/png,image/webp" capture="environment" required></label>
 <button type="button" id="read-box">Read box photos</button>
 <details id="evidence" hidden><summary>Text from box</summary><pre id="ocr"></pre></details>
-<label>Title<input name="title" required maxlength="150"></label>
+<label><span id="title-label">Title</span><input name="title" required maxlength="150"></label>
+<button type="button" id="google-title">Google this title</button>
 <label>Media<select name="media_type"><option value="movie">Movie</option><option value="tv">TV</option><option value="music">Music CD</option><option value="audiobook">Audiobook CD</option><option value="other">Other · catalogue only</option></select></label>
-<label id="creator" hidden>Artist or author<input name="creator" maxlength="150"></label>
+<label id="creator" hidden><span id="creator-label">Artist or author</span><input name="creator" maxlength="150"></label>
+<label id="narrator" hidden>Narrator (optional)<input name="narrator" maxlength="150"></label>
 <div class="pair"><label>Year<input name="year" type="number" min="1880" max="2200"></label><label id="season" hidden>Season<input name="season" type="number" min="0" max="999"></label><label id="runtime">Box runtime (minutes)<input name="runtime" type="number" min="1" max="900"></label></div>
-<div class="pair"><label>Starting disc<input name="first_disc" type="number" min="1" max="999" value="1" required></label><label>Discs to ingest<input name="disc_count" type="number" min="1" max="999" value="1" required></label></div>
-<button type="submit">Save box and arm drives</button>
-</form><p id="message" role="status"></p><button id="disarm" type="button">Disarm drives</button>
+<div class="pair"><label id="first-disc"><span id="first-disc-label">Movie disc (leave blank for a single disc)</span><input name="first_disc" type="number" min="1" max="999"></label><label>Discs to ingest<input name="disc_count" type="number" min="1" max="999" value="1" required></label></div>
+<p><strong>First disc output</strong><br><output id="staging-path">Enter a title to preview.</output><br><output id="library-path"></output></p>
+<button type="button" id="cancel-drive-selection" hidden>Use all-drive queue instead</button>
+<button type="submit" id="submit-release">Save box and arm drives</button>
+</form><p id="message" role="status"></p><button id="disarm" type="button">Disarm all-drive queue</button>
+<section aria-labelledby="drive-status-heading"><h2 id="drive-status-heading">Optical drives</h2>
+<p id="drive-pending"></p><p id="drive-status-note">Checking drive status…</p><ul id="drive-status"></ul></section>
 </main></body></html>
