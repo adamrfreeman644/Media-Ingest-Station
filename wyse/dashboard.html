@@ -1590,7 +1590,23 @@ html[data-theme] .drive.ripping .progress-pct,html[data-theme] .drive.complete .
 #addDisc{white-space:nowrap} .rip-actual-progress{display:block;width:100%;height:8px;accent-color:var(--accent)} .rip-progress-header{display:flex;align-items:center;justify-content:space-between;font-size:11px}.rip-disc-wizard{position:fixed;inset:0;width:100%;max-width:none;height:100%;height:100dvh;max-height:none;margin:0;padding:0;border:0;overflow:hidden;background:var(--bg);color:var(--text);z-index:10000}.rip-disc-wizard::backdrop{background:var(--bg)}.rip-disc-wizard iframe{width:100%;height:100%;border:none;display:block}.wizard-dismiss{position:absolute;bottom:calc(12px + env(safe-area-inset-bottom));right:16px;z-index:1}.rip-live-report{position:fixed;left:12px;bottom:12px;max-width:calc(100% - 24px);padding:9px 14px;border:1px solid var(--line);background:var(--panel);color:var(--text);z-index:8000}.settings-input-field{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:8px 0}.settings-input-field select{min-width:110px}.setting-row{display:flex;align-items:center;justify-content:space-between;gap:12px}.setting-row .detail{flex:1;min-width:0}.setting-row .v{overflow-wrap:anywhere}.drive-detail-body{padding-top:10px}.rip-disc-wizard:not([open]){display:none}
 
 
-</style><style>#driveGrid.single-column{grid-template-rows:repeat(var(--dashboard-rows,4),103px);flex:0 0 auto;overflow:visible}</style>
+</style><style>
+/* Compact tiles in every grid, including manual multi-column layouts. */
+#driveGrid {
+  --wyse-drive-height: clamp(108px, 14vw, 148px);
+  grid-template-rows: repeat(var(--dashboard-rows,4), var(--wyse-drive-height));
+  grid-auto-rows: var(--wyse-drive-height);
+  align-content: start;
+  overflow-x: hidden;
+  overflow-y: auto;
+  scrollbar-gutter: stable both-edges;
+  padding: 3px;
+}
+#driveGrid.single-column { --wyse-drive-height: 103px; }
+@media (max-width: 599px) {
+  #driveGrid { scrollbar-gutter: auto; }
+}
+</style>
 </head><body><div class="app">
   <header class="v02-header">
     <button class="v02-brand" id="brandRefresh" type="button" title="Refresh Rip Manager" aria-label="Refresh Rip Manager">
@@ -1706,11 +1722,13 @@ html[data-theme] .drive.ripping .progress-pct,html[data-theme] .drive.complete .
   t.append(e('div','drive-id',x.id),rail,main,foot);return t;
  }
  function layout(){
-  const w=innerWidth, cols=prefs.columns|| (w<=1000?1:w<=1450?2:4), grid=id('driveGrid');
-  grid.style.setProperty('--dashboard-cols',String(Math.min(cols,w<600?1:4)));
-  grid.style.setProperty('--dashboard-rows',String(Math.max(Math.ceil(4/Math.min(cols,w<600?1:4)),w<600?1:prefs.rows)));
+  const w=document.documentElement.clientWidth, grid=id('driveGrid');
+  const requested=prefs.columns || (w<=1000?1:w<=1450?2:4);
+  const cols=Math.min(requested, w<600?1:w<900?2:w<1200?3:4);
+  grid.style.setProperty('--dashboard-cols',String(cols));
+  grid.style.setProperty('--dashboard-rows',String(Math.max(Math.ceil(L.length/cols),prefs.rows)));
   grid.style.setProperty('--dashboard-gap-scale',String(prefs.spacing/100));
-  grid.classList.toggle('single-column',cols===1||w<600);
+  grid.classList.toggle('single-column',cols===1);
   document.documentElement.dataset.theme=prefs.theme==='system'?(matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light'):prefs.theme;
  }
  function redraw(){
