@@ -1,0 +1,142 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Rip Remote · Wyse</title>
+<style>
+:root{color-scheme:light;--bg:#f4f6f8;--surface:#fff;--sub:#edf1f5;--line:#cfd8e1;--fg:#17202a;--muted:#505e6d;--accent:#005fb8;--ok:#117045;--warn:#694100;--error:#9d1725;font:15px "Segoe UI",system-ui,sans-serif}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--fg)}a{color:var(--accent)}a,button{touch-action:manipulation}button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}button:focus-visible,a:focus-visible,summary:focus-visible{outline:2px solid var(--accent);outline-offset:3px}header{border-bottom:1px solid var(--line);background:var(--surface)}.bar,main{max-width:1150px;margin:auto}.bar{padding:13px 16px;display:flex;align-items:center;flex-wrap:wrap;gap:12px}.brand{padding:0;text-align:left}.eyebrow,.kicker{font-size:.69rem;color:var(--muted);letter-spacing:.13em;font-weight:750;text-transform:uppercase}.brand strong{display:block;font-size:1.53rem;line-height:1.1;letter-spacing:-.04em}.status{margin-left:auto;white-space:nowrap;color:var(--muted);font-size:.85rem}.status[data-online=true]{color:var(--ok)}.menu{min-width:44px;min-height:44px;border:1px solid var(--line);border-radius:8px;font-size:1.23rem}nav{width:100%;display:flex;flex-wrap:wrap;gap:4px;border-top:1px solid var(--line);padding-top:9px}nav a,.button{display:inline-flex;align-items:center;justify-content:center;min-height:44px;padding:0 12px;border:1px solid var(--line);border-radius:8px;color:var(--fg);text-decoration:none}nav a{border-color:transparent}nav a[aria-current=page]{background:var(--sub);border-color:var(--line)}.primary{color:white;background:var(--accent);border-color:var(--accent);font-weight:700}main{padding:20px 16px 36px}.intro{display:flex;align-items:center;flex-wrap:wrap;gap:10px;justify-content:space-between;margin-bottom:14px}h1{margin:0 0 4px;font-size:1.38rem;letter-spacing:-.02em}h2{font-size:1.08rem;margin:0 0 12px}p{margin:0;color:var(--muted)}.banner{color:var(--warn);border:1px solid var(--line);border-radius:8px;background:var(--surface);padding:10px 12px;margin-bottom:14px}.grid,.metrics{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}.card, .metric, .section{min-width:0;background:var(--surface);border:1px solid var(--line);border-radius:8px}.card[data-state=offline],.card[data-state=failed],.card[data-state=error]{border-color:#cf222e;background:#fff0f1}.card[data-state=offline] .chip{color:var(--error)}.card[data-state=ripping],.card[data-state=verifying]{border-color:#33885b;background:#f0fbf5}.card summary{display:block;list-style:none;cursor:pointer;position:relative;padding:12px;min-height:120px}.card summary::-webkit-details-marker{display:none}.card summary::after{content:"⌄";position:absolute;right:10px;bottom:10px;color:var(--muted);font-size:1rem}.card[open] summary::after{content:"⌃"}.card-head{display:flex;gap:5px;align-items:center;justify-content:space-between;font-weight:750}.chip{font-size:.68rem;color:var(--muted);border:1px solid var(--line);background:var(--sub);border-radius:12px;padding:2px 5px}.chip.live{color:var(--ok)}.chip.error{color:var(--error)}.title{overflow-wrap:anywhere;font-size:.95rem;margin:8px 0 3px;font-weight:650;display:block}.subtext{display:block;font-size:.75rem;color:var(--muted);padding-right:13px}.progress-row{display:flex;align-items:center;gap:6px;padding-right:14px;margin-top:8px;font-size:.72rem}progress{accent-color:var(--accent);height:8px;max-width:100%;width:100%}.details{border-top:1px solid var(--line);display:grid;gap:7px;padding:10px 12px;font-size:.82rem}.details .button{padding:0 8px}.actions{display:flex;flex-wrap:wrap;gap:6px}.actions .button[disabled]{opacity:.55;cursor:not-allowed}.actions-status{font-size:.82rem;min-height:1em}.warning{color:var(--error)}.section{margin-top:14px;padding:14px}.metric{padding:10px}.metric span{display:block}.metric .value{font-size:1.08rem;font-weight:650;margin-top:4px;overflow-wrap:anywhere}.list{list-style:none;margin:0;padding:0}.list li{border-top:1px solid var(--line);padding:10px 0;display:flex;justify-content:space-between;gap:8px;overflow-wrap:anywhere}.list li:first-child{border-top:0}.list li:last-child{padding-bottom:1px}.align-end{text-align:right}.settings-grid{display:grid;gap:12px}.settings-menu{display:flex;gap:4px;align-content:start;flex-wrap:wrap}.settings-menu .button[aria-current=page]{background:var(--sub);border-color:var(--accent);color:var(--accent)}.settings-grid .section{margin:0}.mapped{margin-top:12px}.mapped li{align-items:center}.mapped strong{font-weight:650}.mapped .subtext{padding-right:0}@media(min-width:720px){.settings-grid{grid-template-columns:175px minmax(0,1fr)}.settings-menu{flex-direction:column}.settings-menu .button{justify-content:flex-start}}[hidden]{display:none!important}
+@media(min-width:720px){.bar{padding:14px 24px;flex-wrap:nowrap}.menu{display:none}nav{width:auto;border:0;padding:0}.status{order:3}.grid,.metrics{grid-template-columns:repeat(4,minmax(0,1fr));gap:13px}main{padding:24px}.card summary{min-height:132px;padding:15px}.card summary::after{right:15px}.metric{padding:14px}}
+</style>
+</head>
+<body>
+<header><div class="bar"><button class="brand" id="refresh" type="button" title="Refresh Rip Remote"><span class="eyebrow">Rip Manager</span><strong>Rip Remote</strong></button>
+<span class="status" id="node" role="status">Connecting…</span>
+<button class="menu" id="menu" type="button" aria-expanded="false" aria-controls="nav" aria-label="Open menu">☰</button>
+<nav id="nav" aria-label="Main navigation" hidden><a href="#dashboard" data-view="dashboard" aria-current="page">Dashboard</a><a href="/scan">Scan</a><a href="#stats" data-view="stats">Stats</a><a href="#settings" data-view="settings">Settings</a></nav>
+</div></header>
+<main>
+<div class="banner" id="notice" role="status" hidden></div>
+<section id="dashboard" aria-labelledby="dash-title">
+<div class="intro"><div><h1 id="dash-title">Optical drives</h1><p>Wyse · Physical disc ripping</p></div><a class="button primary" href="/scan">Open scanner</a></div>
+<div id="drives" class="grid" aria-label="Drives A through D"></div><p id="action-feedback" class="actions-status" role="status" hidden></p>
+<div class="section"><h2>Rip jobs</h2><div id="jobs"></div></div>
+</section>
+<section id="stats" aria-labelledby="stats-title" hidden>
+<div class="intro"><div><h1 id="stats-title">Stats</h1><p>Live system health and drive performance</p></div></div>
+<div id="metrics" class="metrics"></div>
+<div class="section"><h2>Optical drive read speeds</h2><ul class="list" id="speeds"></ul></div>
+</section>
+<section id="settings" aria-labelledby="settings-title" hidden>
+<div class="intro"><div><h1 id="settings-title">Settings</h1><p>Rip Remote configuration</p></div></div>
+<div class="settings-grid">
+<div class="settings-menu" aria-label="Settings categories"><a class="button" href="#settings/nodes">Nodes &amp; drives</a><a class="button" href="#settings/staging">Rip storage</a></div>
+<div>
+<div class="section" id="settings-nodes"><h2>Nodes &amp; drives</h2><p>Fixed drive assignments for the Wyse. Mapping is read-only here.</p><ul class="list mapped" id="mapped-drives"></ul></div>
+<div class="section" id="settings-staging" hidden><h2>Rip storage</h2><p>Live status of the configured destination. These settings are read-only here.</p><ul class="list mapped" id="storage-config"></ul></div>
+</div>
+</div>
+</section>
+<noscript><p>JavaScript is needed for live stats. You can still <a href="/scan">open the scanner</a>.</p></noscript>
+</main>
+<script>
+'use strict';
+(() => {
+const $=id=>document.getElementById(id), letters=['A','B','C','D'];
+const finite=x=>typeof x==='number'&&Number.isFinite(x), integer=x=>finite(x)?Math.round(x).toLocaleString():'—';
+const percent=x=>finite(x)?Math.max(0,Math.min(100,x)):null;
+const pct=x=>percent(x)===null?'—':Math.round(percent(x))+'%';
+const unit=(x,units)=>{if(!finite(x)||x<0)return '—';let i=0;while(x>=1024&&i<units.length-1){x/=1024;i++}return x.toLocaleString(undefined,{maximumFractionDigits:i?1:0})+' '+units[i]};
+const size=x=>unit(x,['B','KiB','MiB','GiB','TiB']);
+const speed=x=>unit(x,['B/s','KiB/s','MiB/s','GiB/s']);
+const duration=x=>{if(!finite(x)||x<0)return '—';const n=Math.ceil(x),m=Math.floor(n/60),h=Math.floor(m/60),d=Math.floor(h/24);return d?d+'d '+h%24+'h':h?h+'h '+m%60+'m':m?m+'m '+n%60+'s':n+'s'};
+const date=x=>{if(typeof x!=='string')return '—';const d=new Date(x);return Number.isNaN(+d)?'—':d.toLocaleString()};
+const txt=x=>typeof x==='string'?x.trim().slice(0,250):'';
+const active=s=>['ripping','scanning','reading','verifying','finalizing','finalising','cancelling'].includes(s);
+const stateText={idle:'Idle',empty:'No disc',ready:'Ready','disc-ready':'Disc ready',loaded:'Disc loaded',offline:'Offline',missing:'Not detected',unknown:'Unknown',ripping:'Ripping',scanning:'Scanning',reading:'Reading',verifying:'Verifying',finalizing:'Finishing',finalising:'Finishing',cancelling:'Cancelling',completed:'Complete',complete:'Complete',done:'Complete',error:'Error',failed:'Failed',queued:'Queued',cancelled:'Cancelled',canceled:'Cancelled',disabled:'Disabled'};
+const label=s=>stateText[s]||'Unknown';
+const stateOf=x=>txt(x).toLowerCase().replaceAll('_','-');
+const el=(tag,cls,value)=>{const e=document.createElement(tag);if(cls)e.className=cls;if(value!==undefined)e.textContent=value;return e};
+const link=(value,href,cls)=>{const e=el('a',cls,value);e.href=href;return e};
+const displayTitle=d=>txt(d.title)||txt(d.disc_title);
+const displayYear=d=>finite(d.year)?String(d.year):/^\d{4}$/.test(txt(d.year))?d.year:'';
+function drives(data){const map=new Map();(Array.isArray(data?.drives)?data.drives:[]).forEach(d=>{if(!d||typeof d!=='object')return;const k=[d.label,d.id].map(v=>txt(v).toUpperCase()).map(v=>v.replace(/^(DRIVE|DVD)[ -]*/,'' )).find(v=>letters.includes(v));if(k&&!map.has(k))map.set(k,d)});return letters.map(letter=>({...map.get(letter),letter,known:map.has(letter)}))}
+let data=null, error='', busy=false, seq=0, page='dashboard';const pendingActions=new Set();
+const opened=new Set();
+function metric(title,value){const e=el('div','metric');e.append(el('span','kicker',title),el('span','value',value));return e}
+function card(letter,d,online){
+const box=el('details','card');box.open=opened.has(letter);box.addEventListener('toggle',()=>{if(!box.isConnected)return;box.open?opened.add(letter):opened.delete(letter)});
+const s=el('summary'), head=el('span','card-head'), state=!online?'offline':!d.known?'missing':stateOf(d.state)||'unknown';
+head.append(el('span',null,'Drive '+letter),el('span','chip '+(active(state)?'live':(['error','failed'].includes(state)?'error':'')),label(state)));
+box.dataset.state=state;const controls=el('div','actions');
+const title=displayTitle(d),year=displayYear(d),p=online?percent(d.progress):null;
+s.append(head,el('span','title',title?title+(year&&!title.includes('('+year+')')?' ('+year+')':''):online?(state==='empty'?'No disc inserted':state==='missing'?'Drive unavailable':'Optical drive'):'Node unavailable'));
+const eta=online&&active(state)&&finite(d.eta_seconds)?' · '+duration(d.eta_seconds)+' left':'';
+const elapsed=online&&finite(d.elapsed_seconds)?' · '+duration(d.elapsed_seconds)+' elapsed':'';
+const end=online&&!active(state)&&d.finished_at&&date(d.finished_at)!=='—'?' · Finished '+date(d.finished_at):'';
+s.append(el('span','subtext',(!online&&title?'Last known status':label(state))+eta+elapsed+end));
+if(p!==null){const row=el('span','progress-row');const bar=el('progress');bar.max=100;bar.value=p;bar.setAttribute('aria-label','Drive '+letter+' progress');row.append(bar,el('span',null,pct(p)));s.append(row)}
+const more=el('div','details');if(txt(d.device))more.append(el('p',null,'Device: '+txt(d.device)));
+if(online&&finite(d.read_speed))more.append(el('p',null,'Read speed: '+speed(d.read_speed)));
+more.append(link('Open scanner','/scan','button'));
+if(online&&d.known&&!['offline','missing','unknown','disabled'].includes(state)){
+ const blocked=pendingActions.has(letter); const choices=active(state)?[['cancel','Cancel rip']]:[['eject','Eject'],['close','Close tray']];
+ for(const [action,title] of choices){const b=el('button','button',title);b.type='button';b.disabled=blocked;b.dataset.action=action;b.addEventListener('click',()=>act(letter,action));controls.append(b)}more.append(controls);
+}
+if(title){const google=link('Search Google','https://www.google.com/search?q='+encodeURIComponent(title+(year?' '+year:'')+' DVD'),'button');google.target='_blank';google.rel='noopener noreferrer';more.append(google)}
+box.append(s,more);return box
+}
+function render(){
+const state=stateOf(data?.status), online=!!data&&!error&&!['offline','unavailable','error','disconnected'].includes(state), ds=drives(data), st=data?.storage||{}, now=data?.updated_at;
+$('node').dataset.online=String(online);$('node').textContent=online?'● 1/1 online':data||error?'● 0/1 online':'Connecting…';
+const note=error||(data&&!online?'Wyse is offline. Values below are from the last available report.':online&&st.ok===false?'Rip storage is unavailable. Check staging before starting a rip.':'');
+$('notice').hidden=!note;$('notice').textContent=note;
+const current=$('drives'); const oldCards=[...current.children];
+const focused=document.activeElement?.closest('#drives details'), restore=focused?oldCards.indexOf(focused):-1;
+const control=focused?[...focused.querySelectorAll('summary,a,button')].indexOf(document.activeElement):-1;
+oldCards.forEach((box,i)=>{box.open?opened.add(letters[i]):opened.delete(letters[i])});
+current.replaceChildren(...ds.map((d,i)=>card(letters[i],d,online)));
+if(restore>=0) {const nextCard=current.children[restore]; (nextCard?.querySelectorAll('summary,a,button')[control]||nextCard?.querySelector('summary'))?.focus({preventScroll:true});}
+const jobs=Array.isArray(data?.jobs)?data.jobs.filter(x=>x&&typeof x==='object').slice(0,15):[];
+const list=el('ul','list');for(const j of jobs){const li=el('li');const progress=online&&percent(j.progress)!==null?' · '+pct(j.progress):'';li.append(el('div',null,displayTitle(j)||'Disc job'),el('span','align-end',label(stateOf(j.state))+progress));list.append(li)}
+$('jobs').replaceChildren(jobs.length?list:el('p',null,online?'No rip jobs reported.':'Job status unavailable.'));
+const used=finite(st.total_bytes)&&finite(st.free_bytes)&&st.total_bytes>0?pct(100*(st.total_bytes-st.free_bytes)/st.total_bytes):'—';
+$('metrics').replaceChildren(metric('Last updated',date(now)),metric('Nodes online',online?'1/1':'0/1'),metric('Active drives',online?String(ds.filter(d=>active(stateOf(d.state))).length):'—'),metric('Ripping storage free',size(st.free_bytes)),metric('CPU',pct(data?.cpu_percent)),metric('RAM',pct(data?.memory_percent)),metric('Rips disk used',used),metric('Uptime',duration(data?.uptime_seconds)),metric('Clock',finite(data?.clock_mhz)?integer(data.clock_mhz)+' MHz':'—'),metric('Processes',integer(data?.process_count)));
+$('mapped-drives').replaceChildren(...ds.map((d,i)=>{const li=el('li'), named=el('div');named.append(el('strong',null,'Drive '+letters[i]),el('span','subtext',online?(txt(d.device)||'No device reported'):'Device status unavailable'));li.append(named,el('span','align-end',!online?'Offline':d.known?label(stateOf(d.state)):'Not detected'));return li}));
+const configRows=[['Node',online?'Wyse (online)':'Wyse (offline)'],['Destination',txt(st.label)||'Configured rip storage'],['Availability',!online?'Unavailable':st.ok===true?'Ready':st.ok===false?'Unavailable':'Not reported'],['Free space',online?size(st.free_bytes):'—'],['Capacity',online?size(st.total_bytes):'—']];
+$('storage-config').replaceChildren(...configRows.map(([key,value])=>{const li=el('li');li.append(el('strong',null,key),el('span','align-end',value));return li}));
+$('speeds').replaceChildren(...ds.map((d,i)=>{const li=el('li');li.append(el('span',null,'Drive '+letters[i]),el('span','align-end',!online?'Unavailable':finite(d.read_speed)?speed(d.read_speed):d.known?label(stateOf(d.state)):'Not detected'));return li}));
+}
+async function update(){if(busy)return;busy=true;const n=++seq; const controller=new AbortController();const timer=setTimeout(()=>controller.abort(),4800);
+try{const r=await fetch('/api/rip-node/status',{cache:'no-store',credentials:'same-origin',signal:controller.signal});if(r.status===401||r.status===403){error='Sign in to Rip Remote to see the Wyse status.';return}if(!r.ok)throw new Error('status');const j=await r.json();if(!j||typeof j!=='object'||Array.isArray(j))throw new Error('data');if(n===seq)data=j;error=''}catch{error=data?'Live update failed. Showing the last reported values.':'Can’t reach the Wyse status service. Try refreshing.'}finally{clearTimeout(timer);busy=false;render()}}
+async function act(letter,action){
+ if(pendingActions.has(letter)||!letters.includes(letter)||!['eject','close','cancel'].includes(action))return;
+ const verb={eject:'Eject drive ',close:'Close drive ',cancel:'Cancel the active rip in drive '}[action];
+ if(!window.confirm(verb+letter+'?'))return;
+ const report=$('action-feedback');pendingActions.add(letter);report.hidden=false;report.classList.remove('warning');report.textContent='Sending command to drive '+letter+'…';render();
+ const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),6000);
+ try{
+  const r=await fetch('/api/rip-node/drives/'+letter+'/'+action,{method:'POST',credentials:'same-origin',cache:'no-store',signal:controller.signal});
+  if(!r.ok){report.classList.add('warning');report.textContent=r.status===409?'Drive '+letter+' is busy or changed state. Refresh and try again.':'Drive '+letter+' command declined ('+r.status+').';return}
+  report.textContent='Command accepted for drive '+letter+'.';
+ }catch{report.classList.add('warning');report.textContent='No response from drive '+letter+'. Check its current state before trying again.'}
+ finally{clearTimeout(timer);pendingActions.delete(letter);render();update()}
+}
+function syncMenu(){const wide=window.matchMedia('(min-width: 720px)').matches;$('nav').hidden=!wide&&$('menu').getAttribute('aria-expanded')!=='true'}
+function hash(){
+ const key=location.hash.slice(1);page=key==='stats'?'stats':/^settings(?:\/|$)/.test(key)?'settings':'dashboard';
+ const staging=key==='settings/staging';
+ $('settings-staging').hidden=!staging;$('settings-nodes').hidden=staging;
+ for(const view of ['dashboard','stats','settings'])$(view).hidden=page!==view;
+ document.querySelectorAll('nav [data-view]').forEach(a=>{if(a.dataset.view===page)a.setAttribute('aria-current','page');else a.removeAttribute('aria-current')});
+ document.querySelectorAll('.settings-menu a').forEach(a=>{if(a.hash===(staging?'#settings/staging':'#settings/nodes'))a.setAttribute('aria-current','page');else a.removeAttribute('aria-current')});
+}
+$('menu').addEventListener('click',()=>{const menu=$('menu'),open=menu.getAttribute('aria-expanded')!=='true';menu.setAttribute('aria-expanded',String(open));menu.setAttribute('aria-label',open?'Close menu':'Open menu');syncMenu()});
+$('nav').addEventListener('click',e=>{if(e.target.closest('[data-view]')){$('menu').setAttribute('aria-expanded','false');$('menu').setAttribute('aria-label','Open menu');syncMenu()}});
+$('refresh').addEventListener('click',update);window.addEventListener('hashchange',hash);window.addEventListener('resize',syncMenu);
+hash();syncMenu();render();update();setInterval(()=>{if(!document.hidden)update()},5000);
+})();
+</script>
+</body></html>
+
