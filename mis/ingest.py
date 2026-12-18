@@ -72,16 +72,30 @@ def duration(path):
     return float(reply.stdout)
 
 
+def release_destination(media, release, disc):
+    kind = release["media_type"]
+    title = safe_name(release["title"])
+    display = f'{title} ({release["year"]})' if release.get("year") else title
+    root = media / ROOTS[kind]
+    if kind in {"music", "audiobook"}:
+        if kind == "audiobook" and release.get("narrator"):
+            title = f'{title} {{{safe_name(release["narrator"])}}}'
+        return root / safe_name(release["creator"]) / title / f"Disc {disc:02}"
+    if kind == "tv":
+        return root / display / f'Season {release["season"]:02}'
+    return root / display
+
+
 def import_rip(media, folder, release, disc):
     kind = release["media_type"]
     title = safe_name(release["title"])
     display = f'{title} ({release["year"]})' if release.get("year") else title
-    root = library_root(media, kind)
+    library_root(media, kind)
+    destination = release_destination(media, release, disc)
     if kind in {"music", "audiobook"}:
         audio = tracks(folder, {".flac"} if kind == "music" else {".mp3"})
         if not audio:
             raise ValueError("No verified audio tracks")
-        destination = root / safe_name(release["creator"]) / title / f"Disc {disc:02}"
         for path in audio:
             verified_copy(path, destination / safe_name(path.name))
         return None
@@ -102,7 +116,7 @@ def import_rip(media, folder, release, disc):
         if ranked[1][0] >= ranked[0][0] * .75:
             return "Multiple feature-length tracks need review."
         main = ranked[0][1]
-    verified_copy(main, root / display / f"{display}.mkv")
+    verified_copy(main, destination / f"{display}.mkv")
     if len(video) > 1:
         return "Main feature added. Unidentified bonus tracks are still in staging."
     return None

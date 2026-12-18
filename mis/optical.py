@@ -544,6 +544,8 @@ def scan_optical_devices() -> list[dict]:
 
 def resolve_mapping_entry(entry: dict) -> str:
     """Resolve a slot to the current /dev/srX, preferring persistent ID_PATH."""
+    if entry.get("strict_port"):
+        return str(entry.get("device") or "")
     wanted_path = entry.get("id_path")
     if wanted_path:
         for item in scan_optical_devices():
@@ -574,6 +576,26 @@ def run_command(cmd: list[str], timeout: float = 10) -> subprocess.CompletedProc
         timeout=timeout,
         check=False,
     )
+
+
+def strict_device_matches(path: str, expected_raw: str | None = None) -> bool:
+    try:
+        raw = resolve_device(path)
+        if not re.fullmatch(r"/dev/sr\d+", raw) or (expected_raw and raw != expected_raw):
+            return False
+        result = run_command(["udevadm", "info", "--query=property", f"--name={path}"], timeout=5)
+        identity = dict(line.split("=", 1) for line in result.stdout.splitlines() if "=" in line)
+        return (result.returncode == 0 and identity.get("ID_CDROM") == "1"
+                and path == "/dev/disk/by-path/" + identity.get("ID_PATH", "")
+                and resolve_device(path) == raw)
+    except (OSError, subprocess.SubprocessError):
+        return False
+
+
+def stable_slot_port(name):
+    with drive_map_lock:
+        entry = DRIVE_MAP.get(name, {})
+        return entry.get("device") if entry.get("strict_port") else None
 
 
 def safe_name(text: str) -> str:
@@ -1497,12 +1519,17 @@ def ensure_output_roots() -> None:
 def run_rip(job: Job) -> None:
     drive = job.drive
     try:
+        port, raw = getattr(job, "stable_port", (None, None))
+        if port and (stable_slot_port(drive) != port or not strict_device_matches(port, raw)):
+            raise RuntimeError("The physical drive changed before the rip could start")
         prepare_replacement(job)
         write_source_manifest(job)
         job.state = "ripping"
         write_source_manifest(job)
         job.last_activity_at = time.time()
 
+        if port and (stable_slot_port(drive) != port or not strict_device_matches(port, raw)):
+            raise RuntimeError("The physical drive changed before the rip could start")
         proc = subprocess.Popen(
             job.command,
             stdout=subprocess.PIPE,
@@ -1570,7 +1597,9 @@ def run_rip(job: Job) -> None:
 
                 if job.auto_eject:
                     try:
-                        eject_drive(get_device(drive))
+                        if port and (stable_slot_port(drive) != port or not strict_device_matches(port, raw)):
+                            raise RuntimeError("Physical drive changed; left tray alone")
+                        eject_drive(port or get_device(drive))
                     except Exception as exc:
                         job.last_message = f"Rip verified; auto-eject failed: {exc}"
                         play_sound(NEEDS_ATTENTION_SOUND)
@@ -2039,7 +2068,12 @@ def eject(drive_name: str, authorization: Optional[str] = Header(default=None)):
 
     try:
         remember_previous_disc(name)
+        port = stable_slot_port(name)
+        if port and (device != port or not strict_device_matches(port)):
+            raise HTTPException(409, "The physical drive changed before eject")
         eject_drive(device)
+    except HTTPException:
+        raise
     except Exception as exc:
         raise HTTPException(status_code=500, detail=str(exc))
 
@@ -2057,7 +2091,12 @@ def close(drive_name: str, authorization: Optional[str] = Header(default=None)):
             raise HTTPException(status_code=409, detail="Drive is currently ripping")
 
     try:
+        port = stable_slot_port(name)
+        if port and (device != port or not strict_device_matches(port)):
+            raise HTTPException(409, "The physical drive changed before closing")
         close_drive(device)
+    except HTTPException:
+        raise
     except Exception as exc:
         raise HTTPException(status_code=500, detail=str(exc))
 
@@ -2137,6 +2176,11 @@ def start_rip(
         engine = "makemkv"
 
     job = Job(name, output_dir, command, req, engine=engine, temp_paths=temp_paths)
+    port = stable_slot_port(name)
+    if port:
+        if device != port or not strict_device_matches(port, raw_device):
+            raise HTTPException(409, "The physical drive changed before starting")
+        job.stable_port = (port, raw_device)
 
     with lock:
         if maintenance_active or package_maintenance_busy():
@@ -2176,6 +2220,7 @@ def start_rip(
 def cancel_rip(
     drive_name: str,
     authorization: Optional[str] = Header(default=None),
+    expected_job_id: Optional[str] = None,
 ):
     require_token(authorization)
     name = drive_name.upper()
@@ -2185,6 +2230,8 @@ def cancel_rip(
         job_id = drive_active_job.get(name)
         if not job_id:
             raise HTTPException(status_code=404, detail="No active rip on this drive")
+        if expected_job_id and job_id != expected_job_id:
+            raise HTTPException(409, "The active rip changed")
         job = jobs[job_id]
 
     proc = job.process

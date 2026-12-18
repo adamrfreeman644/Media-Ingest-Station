@@ -8,17 +8,17 @@ import secrets
 import shutil
 import sqlite3
 import subprocess
+import threading
 import uuid
 from contextlib import asynccontextmanager, closing
 from pathlib import Path
 
-import httpx
 from fastapi import FastAPI, File, HTTPException, UploadFile
 from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
-from mis.ingest import digest, import_rip, library_root, safe_name, tracks, verified_copy
+from mis.ingest import digest, import_rip, library_root, release_destination, safe_name, tracks, verified_copy
 
 HERE = Path(__file__).resolve().parent
 STATE = Path(os.environ.get("MIS_STATE", str(Path.home() / ".local/state/mis")))
@@ -31,11 +31,13 @@ os.environ["RIP_NODE_TOKEN"] = ""
 os.environ["RIP_NODE_SETTINGS"] = str(STATE / "optical-settings.json")
 os.environ["RIP_NODE_MIN_TITLE"] = "30"
 from mis import optical
+from mis.barcode import barcode_candidates, normalize_code
 
 
 status = {"drives": [], "error": ""}
 seen = set()
 active = {}
+control_lock = threading.RLock()
 
 
 def db():
@@ -67,38 +69,148 @@ def init():
           job TEXT NOT NULL, track TEXT NOT NULL, PRIMARY KEY(job, track)
         );
         """)
+        if "drive_port" not in {row[1] for row in conn.execute("PRAGMA table_info(releases)")}:
+            conn.execute("ALTER TABLE releases ADD COLUMN drive_port TEXT")
+        conn.execute("CREATE UNIQUE INDEX IF NOT EXISTS active_port ON releases(drive_port) WHERE armed=1")
         conn.execute("UPDATE releases SET armed=0")
         conn.execute("UPDATE jobs SET state='review', detail='Interrupted. Check staged files.' WHERE state='ripping'")
 
 
 class Release(BaseModel):
-    barcode: str = Field(pattern=r"^\d{6,14}$")
-    photos: str = Field(pattern=r"^[a-f0-9]{32}$")
+    barcode: str | None = Field(default=None, pattern=r"^(?:[0-9]{6,14}|[0-9]{9}X)$")
+    photos: str | None = Field(default=None, pattern=r"^[a-f0-9]{32}$")
+    manual: bool = False
     title: str = Field(min_length=1, max_length=150)
     media_type: str = Field(pattern="^(movie|tv|music|audiobook|other)$")
     creator: str = Field(default="", max_length=150)
+    narrator: str = Field(default="", max_length=150)
     year: int | None = Field(default=None, ge=1880, le=2200)
     season: int | None = Field(default=None, ge=0, le=999)
     runtime: int | None = Field(default=None, ge=1, le=900)
-    first_disc: int = Field(default=1, ge=1, le=999)
+    first_disc: int | None = Field(default=None, ge=1, le=999)
     disc_count: int = Field(default=1, ge=1, le=999)
+    drive_slot: str | None = Field(default=None, pattern="^[A-Z][A-Z0-9]{0,7}$")
+    drive_port: str | None = Field(default=None, max_length=256)
+    drive_action: str | None = Field(default=None, pattern="^(start|wait|edit)$")
+    pending_id: str | None = Field(default=None, pattern="^[a-f0-9]{32}$")
 
 
-def selected_release():
-    rows = query("SELECT * FROM releases WHERE armed=1 LIMIT 1")
+def optical_request(release, disc):
+    # A single movie can use the title folder without a Disk 1 subfolder.
+    optical_disc = None if (release["media_type"] == "movie"
+                            and not release.get("first_disc") and release["disc_count"] == 1) else disc
+    return optical.RipRequest(
+        title=release["title"], year=release.get("year"), season=release.get("season"),
+        disc=optical_disc, barcode=release.get("barcode"), media_type=release["media_type"],
+        creator=release.get("creator") or None, narrator=release.get("narrator") or None,
+        auto_eject=os.getenv("MIS_AUTO_EJECT", "1") != "0",
+    )
+
+
+def validate_release(release):
+    if release.barcode and not normalize_code(release.barcode):
+        raise HTTPException(422, "Enter a retail barcode or a valid ISBN-10/13.")
+    release.title = release.title.strip()
+    release.creator = release.creator.strip()
+    release.narrator = release.narrator.strip()
+    try:
+        safe_name(release.title)
+        if release.media_type in {"music", "audiobook"}:
+            if not release.creator:
+                raise ValueError("Enter the album artist or author.")
+            safe_name(release.creator)
+        if release.media_type == "audiobook" and release.narrator:
+            safe_name(release.narrator)
+    except ValueError as exc:
+        raise HTTPException(422, str(exc)) from exc
+    if release.media_type == "tv" and release.season is None:
+        raise HTTPException(422, "Enter the season number.")
+    first = release.first_disc or 1
+    if first + release.disc_count - 1 > 999:
+        raise HTTPException(422, "Disc numbering exceeds the supported range.")
+    return first
+
+
+def selected_release(port=None):
+    rows = query("SELECT * FROM releases WHERE armed=1 AND drive_port IS ? LIMIT 1", (port,))
     return rows[0] if rows else None
 
 
+OPERATOR_MAP = Path("/etc/mis-drives.json")
+
+
+def configured_ports():
+    if not OPERATOR_MAP.exists():
+        return {}
+    mapped = json.loads(OPERATOR_MAP.read_text())
+    if not isinstance(mapped, dict) or any(
+        name not in {"A", "B", "C", "D"} or not isinstance(device, str)
+        or Path(device).parent not in {Path("/dev/disk/by-path"), Path("/dev/disk/by-id")}
+        for name, device in mapped.items()
+    ) or len(set(mapped.values())) != len(mapped):
+        raise ValueError("Invalid /etc/mis-drives.json; refusing automatic bay assignment")
+    return mapped
+
+
+def configured_control_ports():
+    """Only the operator-approved persistent USB port can receive a command."""
+    return {slot: path for slot, path in configured_ports().items()
+            if re.fullmatch(r"/dev/disk/by-path/[a-zA-Z0-9_:+.\-]+", path)}
+
+
+def verified_drive(slot, port):
+    expected = configured_control_ports().get(slot)
+    if not expected or port != expected or optical.get_device(slot) != expected:
+        raise HTTPException(409, "Drive mapping changed or is not verified. Refresh before retrying.")
+    if not optical.strict_device_matches(expected):
+        raise HTTPException(409, "The configured optical drive is disconnected or changed.")
+    drive = optical.get_drive_status(slot)
+    if not drive.get("exists") or not optical.strict_device_matches(expected):
+        raise HTTPException(409, "The configured optical drive is disconnected or changed.")
+    return drive
+
+
 def scan_drives():
-    devices = optical.scan_optical_devices()
-    detected = {item["device"] for item in devices}
-    configured = os.environ.get("MIS_DRIVES", "").split()
-    paths = configured or sorted(detected)
+    configured = configured_ports()
+    ports = configured_control_ports()
+    if configured or OPERATOR_MAP.exists():
+        mapping = {slot: {"device": path, "id_path": None, "strict_port": slot in ports}
+                   for slot, path in sorted(configured.items())}
+    else:
+        devices = optical.scan_optical_devices()
+        detected = {item["device"] for item in devices}
+        configured = os.environ.get("MIS_DRIVES", "").split()
+        paths = configured or sorted(detected)
+        mapping = {f"BAY{i}": {"device": p, "id_path": None}
+                   for i, p in enumerate(paths, 1)}
     with optical.drive_map_lock:
         optical.DRIVE_MAP.clear()
-        optical.DRIVE_MAP.update({f"BAY{i}": {"device": p, "id_path": None}
-                                  for i, p in enumerate(paths, 1)})
-    return optical.drives(authorization=None)
+        optical.DRIVE_MAP.update(mapping)
+    drives = optical.drives(authorization=None)
+    for drive in drives:
+        drive["control_port"] = ports.get(drive["name"])
+    return drives
+
+
+def queue_record(row):
+    body = json.loads(row["body"])
+    show = {key: body.get(key) for key in ("title", "media_type", "year", "season", "creator",
+                                          "narrator", "runtime", "barcode", "photos")}
+    first = body.get("first_disc") or 1
+    show.update(id=row["id"], first_disc=row["next_disc"],
+                disc_count=max(1, first + body["disc_count"] - row["next_disc"]),
+                manual=body.get("manual", False))
+    return show
+
+
+def media_state(drive):
+    media = drive.get("media") or {}
+    tray = media.get("tray") or drive.get("tray")
+    if media.get("present") and tray == "disc":
+        return "disc"
+    if not media.get("present") and tray in {"open", "empty"}:
+        return tray
+    return "unknown"
 
 
 def claim_job(drive, row, release):
@@ -116,22 +228,18 @@ def claim_job(drive, row, release):
         raise ValueError("Audio CD detected. Select Music CD or Audiobook CD.")
     if data and not audio and kind in {"music", "audiobook"}:
         raise ValueError("Data/video disc detected. Select an appropriate release type.")
-    request = optical.RipRequest(
-        title=release["title"], year=release.get("year"), season=release.get("season"),
-        disc=row["next_disc"], barcode=release["barcode"], media_type=kind,
-        creator=release.get("creator") or None, auto_eject=True,
-    )
+    request = optical_request(release, row["next_disc"])
     output = optical.RIP_ROOT / optical.build_output_name(request)
     if output.exists():
         raise FileExistsError(f"Staged output already exists: {output.name}")
     result = optical.start_rip(drive, request, authorization=None)["job"]
     job = optical.jobs[result["id"]]
     active[job.id] = job
-    query("INSERT INTO jobs VALUES (?, ?, ?, 'ripping', '', ?)",
-          (job.id, row["id"], row["next_disc"], str(job.output_dir)), write=True)
-    query("UPDATE releases SET next_disc=next_disc+1, armed=? WHERE id=?",
-          (int(row["next_disc"] < release["first_disc"] + release["disc_count"] - 1), row["id"]),
-          write=True)
+    with db() as conn, conn:
+        conn.execute("INSERT INTO jobs VALUES (?, ?, ?, 'ripping', '', ?)",
+                     (job.id, row["id"], row["next_disc"], str(job.output_dir)))
+        conn.execute("UPDATE releases SET next_disc=next_disc+1, armed=? WHERE id=?",
+                     (int(row["next_disc"] < (release.get("first_disc") or 1) + release["disc_count"] - 1), row["id"]))
 
 
 def finish_job(job):
@@ -163,32 +271,42 @@ def clear_stage(folder):
         shutil.rmtree(folder)
 
 
+def tick_drives():
+    # Serialize polling with explicit commands, including tray commands.
+    with control_lock:
+        for key, job in list(active.items()):
+            if job.state not in optical.ACTIVE_STATES and job.drive not in optical.drive_active_job:
+                finish_job(job)
+                active.pop(key, None)
+        drives = scan_drives()
+        status["drives"] = drives
+        for drive in drives:
+            slot = drive["name"]
+            if media_state(drive) in {"empty", "open"}:
+                seen.discard(slot)
+                continue
+            if media_state(drive) != "disc" or slot in seen or drive.get("active_job"):
+                continue
+            port = drive.get("control_port")
+            row = (selected_release(port) if port else None) or selected_release()
+            if not row:
+                continue
+            seen.add(slot)
+            try:
+                if port:
+                    fresh = verified_drive(slot, port)
+                    if media_state(fresh) != "disc" or fresh.get("active_job"):
+                        continue
+                claim_job(slot, row, json.loads(row["body"]))
+                status["error"] = ""
+            except Exception as exc:
+                status["error"] = f"{slot}: {getattr(exc, 'detail', str(exc))}. Reinsert to retry."
+
+
 async def watch_drives():
     while True:
         try:
-            for key, job in list(active.items()):
-                if job.state not in optical.ACTIVE_STATES and job.drive not in optical.drive_active_job:
-                    await asyncio.to_thread(finish_job, job)
-                    active.pop(key, None)
-            drives = await asyncio.to_thread(scan_drives)
-            status["drives"] = drives
-            for drive in drives:
-                name = drive["name"]
-                if not drive["media"].get("present"):
-                    seen.discard(name)
-                    continue
-                if name in seen or drive["active_job"]:
-                    continue
-                row = selected_release()
-                if not row:
-                    continue
-                seen.add(name)
-                release = json.loads(row["body"])
-                try:
-                    await asyncio.to_thread(claim_job, name, row, release)
-                    status["error"] = ""
-                except Exception as exc:
-                    status["error"] = f"{name}: {getattr(exc, 'detail', str(exc))}. Reinsert to retry."
+            await asyncio.to_thread(tick_drives)
         except Exception as exc:
             status["error"] = str(exc)
         await asyncio.sleep(4)
@@ -242,46 +360,53 @@ def scanner():
 def live_status():
     settings = {"kiosk": os.getenv("MIS_IMMICH_URL", ""), "camera": os.getenv("MIS_CAMERA_URL", "")}
     row = selected_release()
+    armed = json.loads(row["body"]) if row else None
+    pending = None
+    if armed:
+        first = armed.get("first_disc") or 1
+        pending = {"title": armed["title"], "disc": row["next_disc"],
+                   "remaining": max(0, first + armed["disc_count"] - row["next_disc"])}
     reviews = query("SELECT j.id,j.disc,j.detail,r.body FROM jobs j JOIN releases r ON j.release=r.id "
                     "WHERE j.state='review' ORDER BY j.rowid DESC LIMIT 20")
     for item in reviews:
         item["title"] = json.loads(item.pop("body"))["title"]
     recent = query("SELECT j.disc,j.detail,r.body FROM jobs j JOIN releases r ON j.release=r.id "
                    "WHERE j.state='added' ORDER BY j.rowid DESC LIMIT 3")
-    return {**status, **settings, "armed": json.loads(row["body"])["title"] if row else None,
+    drives = []
+    for drive in status["drives"]:
+        item = dict(drive)
+        port = item.get("control_port")
+        task = selected_release(port) if port else None
+        if task:
+            item["pending"] = queue_record(task)
+        drives.append(item)
+    return {**status, "drives": drives, **settings, "armed": armed["title"] if armed else None, "pending": pending,
             "reviews": reviews, "recent": [{"title": json.loads(item["body"])["title"],
                                             "disc": item["disc"]} for item in recent]}
 
 
 @app.get("/api/barcode/{code}")
 async def barcode(code: str):
-    if not re.fullmatch(r"\d{6,14}", code):
-        raise HTTPException(422, "Enter a 6–14 digit barcode.")
-    async with httpx.AsyncClient(timeout=7) as client:
-        results = await asyncio.gather(
-            client.get("https://api.upcitemdb.com/prod/trial/lookup", params={"upc": code}),
-            client.get("https://musicbrainz.org/ws/2/release/",
-                       params={"query": f"barcode:{code}", "fmt": "json", "limit": 5},
-                       headers={"User-Agent": "MediaIngestStation/0.1 (private media cataloguing)"}),
-            return_exceptions=True,
-        )
+    code = normalize_code(code)
+    if not code:
+        raise HTTPException(422, "Enter a retail barcode or a valid ISBN-10/13.")
+    # Reuse only a title explicitly saved with this barcode.
     candidates = []
-    for index, result in enumerate(results):
-        if not isinstance(result, httpx.Response) or not result.is_success:
+    for row in query("SELECT body FROM releases ORDER BY rowid DESC"):
+        saved = json.loads(row["body"])
+        if saved.get("barcode") != code:
             continue
-        try:
-            data = result.json()
-        except ValueError:
-            continue
-        if index == 0:
-            candidates.extend({"title": x["title"], "source": "UPCitemdb"}
-                              for x in data.get("items", [])[:5] if x.get("title"))
-        else:
-            candidates.extend({"title": x["title"], "source": "MusicBrainz", "media_type": "music",
-                               "creator": " & ".join(y["name"] for y in x.get("artist-credit", [])
-                                                    if y.get("name"))}
-                              for x in data.get("releases", [])[:5] if x.get("title"))
-    return candidates
+        keys = ("title", "media_type", "year", "season", "creator", "narrator", "runtime",
+                "first_disc", "disc_count", "release_date", "confidence")
+        candidate = {key: saved[key] for key in keys if key in saved}
+        candidate["source"] = "Saved on this station"
+        if candidate not in candidates:
+            candidates.append(candidate)
+        if len(candidates) == 5:
+            break
+    if candidates:
+        return candidates
+    return await barcode_candidates(code)
 
 
 @app.post("/api/photos")
@@ -315,28 +440,121 @@ async def photos(front: UploadFile = File(...), back: UploadFile = File(...)):
     return {"id": token, "text": evidence}
 
 
+@app.post("/api/release/preview")
+def preview_release(release: Release):
+    first = validate_release(release)
+    if release.media_type == "other":
+        return {"staging": None, "library": None}
+    body = release.model_dump()
+    staging = optical.RIP_ROOT / optical.build_output_name(optical_request(body, first))
+    return {"staging": str(staging), "library": str(release_destination(MEDIA, body, first))}
+
+
 @app.post("/api/release")
 def arm(release: Release):
-    if not (STATE / "boxes" / release.photos / "ocr.json").is_file():
-        raise HTTPException(422, "Upload both box photos first.")
-    if release.first_disc + release.disc_count - 1 > 999:
-        raise HTTPException(422, "Disc numbering exceeds the supported range.")
-    if release.media_type in {"music", "audiobook"} and not release.creator.strip():
-        raise HTTPException(422, "Enter the artist or author.")
-    if release.media_type == "tv" and release.season is None:
-        raise HTTPException(422, "Enter the season number.")
+    first = validate_release(release)
+    if not release.manual and (not release.barcode or not release.photos):
+        raise HTTPException(422, "Scan the barcode and upload both box photos, or choose manual entry.")
+    if release.photos and not (STATE / "boxes" / release.photos / "ocr.json").is_file():
+        raise HTTPException(422, "The saved photos are unavailable. Upload both photos again.")
+    target = (release.drive_slot, release.drive_port, release.drive_action)
+    if any(target) and (not all(target) or release.media_type == "other"):
+        raise HTTPException(422, "Select a drive action and a rippable release.")
     token = uuid.uuid4().hex
-    with db() as conn, conn:
-        conn.execute("UPDATE releases SET armed=0")
-        conn.execute("INSERT INTO releases VALUES (?, ?, ?, ?)",
-                     (token, release.model_dump_json(), release.first_disc, int(release.media_type != "other")))
-    return {"armed": release.media_type != "other"}
+    with control_lock:
+        row = None
+        if all(target):
+            slot, port, action = target
+            drive = verified_drive(slot, port)
+            state = media_state(drive)
+            if selected_release():
+                raise HTTPException(409, "Disarm the station-wide queue before selecting an individual drive.")
+            row = selected_release(port)
+            if action == "edit":
+                if not row or row["id"] != release.pending_id:
+                    raise HTTPException(409, "The pending request changed. Refresh before editing.")
+                if state not in {"empty", "open"} and not drive.get("active_job"):
+                    raise HTTPException(409, "Remove the disc before editing the waiting request.")
+            elif row or drive.get("active_job"):
+                raise HTTPException(409, "This drive is already waiting or ripping.")
+            if action == "start" and (state != "disc" or slot in seen):
+                raise HTTPException(409, "Insert a new disc or remove and reinsert the current one before starting.")
+            if action == "wait" and state not in {"empty", "open"}:
+                raise HTTPException(409, "Wait is only available for an empty drive. Use Start for a loaded disc.")
+        armed = release.media_type != "other"
+        if armed and not all(target) and query("SELECT id FROM releases WHERE armed=1 AND drive_port IS NOT NULL"):
+            raise HTTPException(409, "Stop the per-drive queues before arming all drives.")
+        payload = release.model_dump_json(exclude={"drive_slot", "drive_port", "drive_action", "pending_id"})
+        with db() as conn, conn:
+            if row:
+                conn.execute("UPDATE releases SET armed=0 WHERE id=?", (row["id"],))
+            elif armed and not all(target):
+                conn.execute("UPDATE releases SET armed=0 WHERE drive_port IS NULL")
+            conn.execute("INSERT INTO releases (id,body,next_disc,armed,drive_port) VALUES (?,?,?,?,?)",
+                         (token, payload, first, int(armed), release.drive_port))
+        if release.drive_action == "wait":
+            seen.discard(release.drive_slot)
+        if release.drive_action == "start":
+            slot = release.drive_slot
+            seen.add(slot)
+            try:
+                verified_drive(slot, release.drive_port)
+                claim_job(slot, selected_release(release.drive_port), json.loads(payload))
+            except Exception as exc:
+                query("UPDATE releases SET armed=0 WHERE id=?", (token,), write=True)
+                if slot not in optical.drive_active_job:
+                    seen.discard(slot)
+                raise HTTPException(409, getattr(exc, "detail", str(exc))) from exc
+    result = {"armed": armed}
+    if release.drive_action == "start":
+        result["started"] = True
+    return result
 
 
 @app.post("/api/disarm")
 def disarm():
-    query("UPDATE releases SET armed=0", write=True)
+    with control_lock:
+        query("UPDATE releases SET armed=0 WHERE drive_port IS NULL", write=True)
     return {"ok": True}
+
+
+class DriveControl(BaseModel):
+    port: str = Field(max_length=256)
+    action: str = Field(pattern="^(open|close|stop-waiting|cancel)$")
+    pending_id: str | None = Field(default=None, pattern="^[a-f0-9]{32}$")
+    job_id: str | None = Field(default=None, max_length=64)
+
+
+@app.post("/api/drives/{slot}/control")
+def drive_command(slot: str, command: DriveControl):
+    with control_lock:
+        if configured_control_ports().get(slot) != command.port:
+            raise HTTPException(409, "Drive mapping changed. Refresh before retrying.")
+        row = selected_release(command.port)
+        if command.action == "stop-waiting":
+            if not row or row["id"] != command.pending_id:
+                raise HTTPException(409, "The waiting request changed. Refresh before retrying.")
+            query("UPDATE releases SET armed=0 WHERE id=?", (row["id"],), write=True)
+            return {"ok": True}
+        drive = verified_drive(slot, command.port)
+        state = media_state(drive)
+        if command.action == "cancel":
+            active_job = drive.get("active_job") or {}
+            if not command.job_id or active_job.get("id") != command.job_id:
+                raise HTTPException(409, "The rip changed. Refresh before retrying.")
+            result = optical.cancel_rip(slot, authorization=None, expected_job_id=command.job_id)
+            if row:
+                query("UPDATE releases SET armed=0 WHERE id=?", (row["id"],), write=True)
+            return result
+        if drive.get("active_job") or state == "unknown":
+            raise HTTPException(409, "Drive is busy or its tray state is not verified.")
+        if command.action == "open":
+            if state not in {"disc", "empty"} or (state == "disc" and (row or selected_release())):
+                raise HTTPException(409, "Stop waiting before opening a loaded drive.")
+            return optical.eject(slot, authorization=None)
+        if state != "open":
+            raise HTTPException(409, "Only a verified open tray can be closed.")
+        return optical.close(slot, authorization=None)
 
 
 class Assignment(BaseModel):
@@ -392,9 +610,8 @@ def resolve_review(job_id: str, assignments: list[Assignment]):
     done = set()
     title = safe_name(release["title"])
     display = f'{title} ({release["year"]})' if release.get("year") else title
-    base = library_root(MEDIA, release["media_type"]) / display
-    if release["media_type"] == "tv":
-        base /= f'Season {release["season"]:02}'
+    library_root(MEDIA, release["media_type"])  # Check that the configured library is mounted.
+    base = release_destination(MEDIA, release, item["disc"])
     try:
         for assignment in assignments:
             source = allowed.get(assignment.track)
