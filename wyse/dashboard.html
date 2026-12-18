@@ -1701,7 +1701,7 @@ html[data-theme] .drive.ripping .progress-pct,html[data-theme] .drive.complete .
  const mediaDetail=x=>[x.year&&String(x.year),x.season!=null&&'Season '+x.season,x.disc!=null&&'Disc '+x.disc].filter(Boolean).join(' · ');
  const detail=(k,v)=>{const d=e('div','detail');d.append(e('div','k',k),e('div','v',v||'—'));return d};
  const kpi=(k,v)=>{const d=e('div','kpi');d.append(e('div','k',k),e('div','v',v));return d};
- const groups=[['home','⌂','Dashboard','Arrange the drive grid exactly as it appears on the main screen'],['appearance','▦','Personalisation','Dashboard layout, tile spacing and appearance'],['drives','▣','Drives','Physical drive mapping and tray controls'],['ripping','◉','Ripping & metadata','Barcode, cover photos and disc details'],['storage','⇄','Storage','Ripping mount and available space']];
+ const groups=[['home','⌂','Dashboard','Arrange the drive grid exactly as it appears on the main screen'],['appearance','▦','Personalisation','Dashboard layout, tile spacing and appearance'],['drives','▣','Drives','Physical drive mapping and tray controls'],['ripping','◉','Ripping & metadata','Barcode and disc details'],['storage','⇄','Storage','Ripping mount and available space']];
  const put=(target,...parts)=>target.replaceChildren(...parts);
  const group=(title,...parts)=>{const g=e('div','settings-group');g.append(e('h3','',title),...parts);return g};
 
@@ -1827,7 +1827,7 @@ html[data-theme] .drive.ripping .progress-pct,html[data-theme] .drive.complete .
   }else if(settingsPage==='storage'){
    const s=data?.storage||{};put(out,group('Ripping storage',detail('Availability',s.ok===true?'Ready':s.ok===false?'Unavailable':'Not reported'),detail('Free space',cap(s.free_bytes)),detail('Capacity',cap(s.total_bytes))));
   }else{
-   put(out,group('Disc handling',e('p','note','Add Disc guides barcode lookup, the front and back cover photos, and rip details. Select a drive, then press RIP to start.'),b('Add Disc','primary',()=>openWizard())));
+   put(out,group('Disc handling',e('p','note','Add Disc guides barcode lookup and rip details. Select a drive, then press RIP to start.'),b('Add Disc','primary',()=>openWizard())));
   }
  }
  function dirty(){const changed=JSON.stringify(prefs)!==JSON.stringify(draft);id('settingsApply').disabled=!changed;id('settingsDiscard').disabled=!changed;id('settingsSaveState').textContent=changed?'Unsaved appearance changes':'Appearance changes apply after saving on this device'}

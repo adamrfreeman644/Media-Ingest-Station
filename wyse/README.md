@@ -2,7 +2,7 @@
 
 This single-station interface reuses the classic Rip Remote v0.25.27 shell, drive-card markup and styles from the [Rip Manager project](https://github.com/adamrfreeman644/Rip-Manager). It preserves Dashboard, Stats and Settings. **Add Disc** opens the full-screen wizard in place of the former entry form, not a separate menu section. `/scan` remains usable as a direct phone shortcut.
 
-The wizard guides barcode/title selection, front and back photos, title details, disc details, and drive tray control. It submits exactly one explicitly selected A–D drive only when **RIP** is pressed. It does not automatically queue other inserted discs. The familiar drive keys and connection indicator represent only the Wyse. No transcoding, sorter, mover or web downloader is added. A separate deployment can keep its existing Discord worker.
+The wizard guides barcode/title selection, title details, disc details, and drive tray control without requiring cover photos. Barcode mode keeps the software keyboard closed by default for handheld scanners; Show keypad enables numeric entry. It submits exactly one explicitly selected A–D drive only when **RIP** is pressed. It does not automatically queue other inserted discs. The familiar drive keys and connection indicator represent only the Wyse. No transcoding, sorter, mover or web downloader is added. A separate deployment can keep its existing Discord worker.
 
 ## Install
 

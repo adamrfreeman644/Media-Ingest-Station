@@ -10,7 +10,7 @@ from urllib.parse import urlsplit
 from uuid import UUID
 
 from fastapi import HTTPException, Request
-from pydantic import BaseModel, ValidationError
+from pydantic import BaseModel, Field, ValidationError
 
 LETTERS = ("A", "B", "C", "D")
 WIZARD_ID_PREFIX = "wizard-"
@@ -34,6 +34,13 @@ def _same_origin(request):
 class ExplicitRip:
     def __init__(self, mis, validate_hardware=True):
         self.mis = mis
+
+        class WizardRelease(mis.Release):
+            # The old native route still requires its photos; only Add Disc omits them.
+            photos: str | None = Field(default=None, pattern=r"^[a-f0-9]{32}$")
+            barcode: str | None = Field(default=None, pattern=r"^[0-9]{6,14}$")
+
+        self.release_model = WizardRelease
         self.start_lock = threading.Lock()
         self.validate_hardware = validate_hardware
 
@@ -41,18 +48,19 @@ class ExplicitRip:
         if drive not in LETTERS:
             raise HTTPException(422, "Select drive A, B, C or D.")
         try:
-            release = self.mis.Release.model_validate(raw)
+            release = self.release_model.model_validate(raw)
         except ValidationError as exc:
             errors = [{k: v for k, v in e.items() if k in ("loc", "msg", "type")}
                       for e in exc.errors()]
             raise HTTPException(422, errors) from None
         if not release.title.strip():
             raise HTTPException(422, "Enter a title.")
-        box = self.mis.STATE / "boxes" / release.photos
-        photos = [any((box / (side + suffix)).is_file()
-                      for suffix in (".jpg", ".png", ".webp")) for side in ("front", "back")]
-        if not (box / "ocr.json").is_file() or not all(photos):
-            raise HTTPException(422, "Upload both box photos first.")
+        if release.photos is not None:
+            box = self.mis.STATE / "boxes" / release.photos
+            photos = [any((box / (side + suffix)).is_file()
+                          for suffix in (".jpg", ".png", ".webp")) for side in ("front", "back")]
+            if not (box / "ocr.json").is_file() or not all(photos):
+                raise HTTPException(422, "The supplied cover photos could not be found.")
         if release.first_disc + release.disc_count - 1 > 999:
             raise HTTPException(422, "Disc numbering exceeds the supported range.")
         if release.media_type == "other":
