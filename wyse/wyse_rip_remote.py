@@ -193,6 +193,19 @@ def _overlay():
         return FileResponse(ui)
     app.add_api_route("/", dashboard_page, methods=["GET"], include_in_schema=False)
     install(app, lambda: mis.status, mis.STAGING, mis.optical)
+    wizard_ui = Path(__file__).with_name("scan_wizard.html")
+    if not wizard_ui.is_file():
+        raise RuntimeError("scan_wizard.html must be next to wyse_rip_remote.py")
+    scanners = [r for r in app.router.routes if getattr(r, "path", None) == "/scan"
+                and "GET" in (getattr(r, "methods", None) or set())]
+    if len(scanners) != 1:
+        raise RuntimeError("Expected exactly one original MIS scanner route")
+    app.router.routes.remove(scanners[0])
+    def scanner_wizard():
+        return FileResponse(wizard_ui, headers={"Cache-Control": "no-store"})
+    app.add_api_route("/scan", scanner_wizard, methods=["GET"], include_in_schema=False)
+    from wyse_rip_wizard import install_wizard
+    install_wizard(app, mis)
     return app
 
 if __name__ == "wyse_rip_remote":
