@@ -1590,7 +1590,8 @@ html[data-theme] .drive.ripping .progress-pct,html[data-theme] .drive.complete .
 #addDisc{white-space:nowrap} .rip-actual-progress{display:block;width:100%;height:8px;accent-color:var(--accent)} .rip-progress-header{display:flex;align-items:center;justify-content:space-between;font-size:11px}.rip-disc-wizard{position:fixed;inset:0;width:100%;max-width:none;height:100%;height:100dvh;max-height:none;margin:0;padding:0;border:0;overflow:hidden;background:var(--bg);color:var(--text);z-index:10000}.rip-disc-wizard::backdrop{background:var(--bg)}.rip-disc-wizard iframe{width:100%;height:100%;border:none;display:block}.wizard-dismiss{position:absolute;bottom:calc(12px + env(safe-area-inset-bottom));right:16px;z-index:1}.rip-live-report{position:fixed;left:12px;bottom:12px;max-width:calc(100% - 24px);padding:9px 14px;border:1px solid var(--line);background:var(--panel);color:var(--text);z-index:8000}.settings-input-field{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:8px 0}.settings-input-field select{min-width:110px}.setting-row{display:flex;align-items:center;justify-content:space-between;gap:12px}.setting-row .detail{flex:1;min-width:0}.setting-row .v{overflow-wrap:anywhere}.drive-detail-body{padding-top:10px}.rip-disc-wizard:not([open]){display:none}
 
 
-</style></head><body><div class="app">
+</style><style>#driveGrid.single-column{grid-template-rows:repeat(var(--dashboard-rows,4),103px);flex:0 0 auto;overflow:visible}</style>
+</head><body><div class="app">
   <header class="v02-header">
     <button class="v02-brand" id="brandRefresh" type="button" title="Refresh Rip Manager" aria-label="Refresh Rip Manager">
       <div class="v02-brand-icon-wrap" aria-hidden="true">
@@ -1671,19 +1672,20 @@ html[data-theme] .drive.ripping .progress-pct,html[data-theme] .drive.complete .
  const active=x=>['queued','starting','running','ripping','reading','scanning','verifying','cancelling','processing','initialising','finalizing','finalising'].includes(x);
  const labels={idle:'Empty',empty:'Empty',offline:'Offline',unknown:'Unavailable','disc-ready':'Disc detected',ready:'Disc detected',loaded:'Disc detected','tray-open':'Tray open',loading:'Reading disc',starting:'Starting',queued:'Queued',running:'Ripping',ripping:'Ripping',reading:'Reading',scanning:'Scanning',verifying:'Verifying',cancelling:'Stopping',processing:'Processing',finalizing:'Finishing',finalising:'Finishing',failed:'Failed',error:'Error',cancelled:'Stopped',completed:'Complete',complete:'Complete',disabled:'Disabled'};
  const label=x=>labels[x]||'Unavailable';
+ const canAdd=s=>['idle','empty','disc-ready','ready','loaded','tray-open'].includes(s);
  const finiteInt=(v,lo,hi,f)=>Number.isInteger(v)&&v>=lo&&v<=hi?v:f;
  const readPrefs=()=>{try{return JSON.parse(localStorage.getItem('wyse-rip-legacy-appearance'))||{}}catch{return{}}};
- const normalize=x=>({theme:['light','dark','system'].includes(x.theme)?x.theme:'light',columns:finiteInt(x.columns,0,4,0),spacing:finiteInt(x.spacing,60,140,100)});
- let prefs=normalize(readPrefs()),draft={...prefs},data=null,err='',pending=false,page='dashboard',settingsPage='home',selected='',lastTile='',lastOverlayFocus=null,actionPending=false;
+ const normalize=x=>({theme:['light','dark','system'].includes(x.theme)?x.theme:'light',columns:finiteInt(x.columns,0,4,1),rows:finiteInt(x.rows,0,4,0),order:Array.isArray(x.order)&&x.order.length===4&&new Set(x.order).size===4&&x.order.every(x=>L.includes(x))?[...x.order]:[...L],spacing:finiteInt(x.spacing,60,140,100)});
+ let prefs=normalize(readPrefs()),draft={...prefs},data=null,err='',pending=false,page='dashboard',settingsPage='home',selected='',lastTile='',lastOverlayFocus=null,actionPending=false,lastDetail='',wizardReturn=null;
  const ds=()=>L.map(id=>({...((Array.isArray(data?.drives)?data.drives:[]).find(x=>x?.id===id)||{}),id}));
  const online=()=>!!data&&!err&&['online','degraded','initializing'].includes(data.status);
  const phase=x=>!online()?'offline':str(x.state)||'unknown';
  const styleFor=s=>active(s)?'ripping':['disc-ready','ready','loaded','loading'].includes(s)?'disc-detected':['offline','unknown','failed','error','disabled'].includes(s)?'error':['completed','complete'].includes(s)?'complete':s==='tray-open'?'tray-open':'empty';
- const mediaTitle=x=>{const title=str(x.title)||str(x.disc_label);const y=x.year;return title&&y&&!title.includes(String(y))?title+' ('+y+')':title};
+ const mediaTitle=x=>{const title=str(x.title)||str(x.disc_label)||str(x.media_label);const y=x.year;return title&&y&&!title.includes(String(y))?title+' ('+y+')':title};
  const mediaDetail=x=>[x.year&&String(x.year),x.season!=null&&'Season '+x.season,x.disc!=null&&'Disc '+x.disc].filter(Boolean).join(' · ');
  const detail=(k,v)=>{const d=e('div','detail');d.append(e('div','k',k),e('div','v',v||'—'));return d};
  const kpi=(k,v)=>{const d=e('div','kpi');d.append(e('div','k',k),e('div','v',v));return d};
- const groups=[['home','⌂','Home','Your Rip Remote settings'],['appearance','▦','Personalisation','Dashboard layout, tile spacing and appearance'],['drives','▣','Drives','Physical drive mapping and tray controls'],['ripping','◉','Ripping & metadata','Barcode, cover photos and disc details'],['storage','⇄','Storage','Ripping mount and available space']];
+ const groups=[['home','⌂','Dashboard','Arrange the drive grid exactly as it appears on the main screen'],['appearance','▦','Personalisation','Dashboard layout, tile spacing and appearance'],['drives','▣','Drives','Physical drive mapping and tray controls'],['ripping','◉','Ripping & metadata','Barcode, cover photos and disc details'],['storage','⇄','Storage','Ripping mount and available space']];
  const put=(target,...parts)=>target.replaceChildren(...parts);
  const group=(title,...parts)=>{const g=e('div','settings-group');g.append(e('h3','',title),...parts);return g};
 
@@ -1696,7 +1698,7 @@ html[data-theme] .drive.ripping .progress-pct,html[data-theme] .drive.complete .
  }
  function tile(x){
   const s=phase(x), state=label(s), busy=active(s);
-  const t=b('','drive '+styleFor(s)+(busy?' has-rip-progress':''),()=>openDrive(x.id));t.dataset.drive=x.id;t.setAttribute('aria-label','Drive '+x.id+' '+state+(mediaTitle(x)?' '+mediaTitle(x):''));
+  const t=b('','drive '+styleFor(s)+(busy?' has-rip-progress':''),()=>canAdd(s)&&trayControls(x)?openWizard(x.id):openDrive(x.id));t.dataset.drive=x.id;t.setAttribute('aria-label','Drive '+x.id+' '+state+(mediaTitle(x)?' '+mediaTitle(x):''));
   const rail=e('div','drive-state-rail'), main=e('div','drive-main'), foot=e('div','drive-footer');
   rail.append(e('div','drive-state',state));
   main.append(e('div','drive-title',mediaTitle(x)||(s==='disc-ready'?'Unassigned disc':s==='offline'?'Drive unavailable':'')),e('div','drive-sub',mediaDetail(x)||'Wyse'));
@@ -1706,15 +1708,17 @@ html[data-theme] .drive.ripping .progress-pct,html[data-theme] .drive.complete .
  function layout(){
   const w=innerWidth, cols=prefs.columns|| (w<=1000?1:w<=1450?2:4), grid=id('driveGrid');
   grid.style.setProperty('--dashboard-cols',String(Math.min(cols,w<600?1:4)));
-  grid.style.setProperty('--dashboard-rows',String(Math.ceil(4/Math.min(cols,w<600?1:4))));
+  grid.style.setProperty('--dashboard-rows',String(Math.max(Math.ceil(4/Math.min(cols,w<600?1:4)),w<600?1:prefs.rows)));
   grid.style.setProperty('--dashboard-gap-scale',String(prefs.spacing/100));
+  grid.classList.toggle('single-column',cols===1||w<600);
   document.documentElement.dataset.theme=prefs.theme==='system'?(matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light'):prefs.theme;
  }
  function redraw(){
   const c=id('connection');c.textContent=online()?(data.status==='initializing'?'Connecting…':'Online'):(err||data?'Offline':'Connecting…');c.className='v02-pill '+(online()?'good':err||data?'bad':'');
-  const grid=id('driveGrid'), drives=ds();
+  const grid=id('driveGrid'), drives=prefs.order.map(k=>ds().find(x=>x.id===k));
   const sig=JSON.stringify(drives.map(x=>[x.id,phase(x),mediaTitle(x),mediaDetail(x),x.progress,x.eta_seconds]));
   if(sig!==lastTile){const f=document.activeElement?.dataset.drive;put(grid,...drives.map(tile));if(f)q('.drive[data-drive="'+f+'"]')?.focus({preventScroll:true});lastTile=sig;}
+  if(selected)renderDrive(selected);
   if(page==='stats')stats();
   if(page==='settings'&&['drives','storage'].includes(settingsPage))settingsContent();
  }
@@ -1723,51 +1727,82 @@ html[data-theme] .drive.ripping .progress-pct,html[data-theme] .drive.complete .
   const summary=e('div','kpis stats-overview');summary.append(kpi('ACTIVE DRIVES',online()?String(ds().filter(x=>active(phase(x))).length):'—'),kpi('RIPPING STORAGE FREE',cap(store.free_bytes)),kpi('UPTIME',age(data?.uptime_seconds)));
   const card=e('div','node-card'),top=e('div','node-top');top.append(e('div','node-name','Wyse'),e('div','status'+(online()?'':' offline'),online()?'● ONLINE':'● OFFLINE'));card.append(top);
   const body=e('div','kpis'), disk=n(store.free_bytes)&&n(store.total_bytes)&&store.total_bytes>0?p((1-store.free_bytes/store.total_bytes)*100):'—';
-  body.append(kpi('CPU',p(data?.cpu_percent)),kpi('RAM',p(data?.memory_percent)),kpi('RIPS DISK',disk),kpi('FREE SPACE',cap(store.free_bytes)),kpi('CLOCK',n(data?.clock_mhz)?Math.round(data.clock_mhz)+' MHz':'—'),kpi('PROCESSES',n(data?.process_count)?String(data.process_count):'—'));card.append(body,e('div','stats-subtitle','Optical drive read speeds'));
+  body.append(kpi('CPU',p(data?.cpu_percent)),kpi('RAM',p(data?.memory_percent)),kpi('RIPS DISK',disk),kpi('FREE SPACE',cap(store.free_bytes)),kpi('CLOCK',n(data?.cpu_clock_mhz??data?.clock_mhz)?Math.round(data.cpu_clock_mhz??data.clock_mhz)+' MHz':'—'),kpi('PROCESSES',n(data?.process_count)?String(data.process_count):'—'));card.append(body,e('div','stats-subtitle','Optical drive read speeds'));
   const list=e('div','drive-list');for(const x of ds()){const row=e('div','drive-stat');row.append(e('strong','','Drive '+x.id),e('span','','Optical drive'),e('b','',n(x.read_speed)?speed(x.read_speed):label(phase(x))));list.append(row)}card.append(list);put(id('statsPageContent'),manager,summary,card);
  }
  function trayControls(x){return online()&&!!x.device&&!['offline','unknown','disabled'].includes(phase(x));}
- function openDrive(letter){
+ function popupTile(k,v){const row=e('div','info-tile');row.append(e('div','info-label',k),e('div','info-value',v||'—'));return row}
+ function renderDrive(letter){
   const x=ds().find(x=>x.id===letter);if(!x)return;
-  selected=letter;lastOverlayFocus=document.activeElement;id('genericModalTitle').textContent='Drive '+letter;
-  const state=phase(x),busy=active(state), title=mediaTitle(x), rows=e('div','drive-detail-body');
-  rows.append(detail('State',label(state)),detail('Type',str(x.media_type)),detail('Tray',str(x.tray)||label(state)),detail('Device',str(x.device)),detail('Disc',str(x.disc_label)),detail('Title',title),detail('Read speed',speed(x.read_speed)),detail('Elapsed',age(x.elapsed_seconds)),detail('Estimated remaining',age(x.eta_seconds)));
-  if(busy)rows.append(meter(x,false));const actions=e('div','drive-popup-actions'), less=e('div','popup-secondary-actions');
-  if(busy){const cancel=b('Cancel rip','drive-popup-btn danger-action popup-primary',()=>act(letter,'cancel'));cancel.disabled=!trayControls(x)||actionPending;actions.append(cancel)}
-  else{const add=b('Add Disc','drive-popup-btn primary-action popup-primary',()=>openWizard(letter));add.disabled=!trayControls(x);actions.append(add);}
+  const state=phase(x),busy=active(state), title=mediaTitle(x), labelText=str(x.disc_label)||str(x.media_label), reported=({open:'Open',empty:'Empty',loading:'Loading',disc:'Disc present'})[x.tray]||(x.tray==='unknown'?'':str(x.tray));
+  const content=id('genericModalBody'), sig=JSON.stringify([x,state,actionPending]);
+  if(sig===lastDetail)return;lastDetail=sig;
+  const focus=document.activeElement?.dataset.popupAction;
+  id('genericModalTitle').textContent='Drive '+letter+(canAdd(state)?'':' · '+label(state));
+  const rows=e('div','drive-detail-body'), note=e('div','note',busy?'Current rip details':(state==='idle'||state==='empty')?'No disc inserted. Load a disc or choose Add Disc.':'Disc and drive details');
+  rows.append(note);
+  if(labelText){const callout=e('div','disc-label-info');callout.append(e('strong','','Disc label: '),e('span','',labelText));rows.append(callout)}
+  if(busy||n(x.progress))rows.append(meter(x,false));
+  const info=e('div','drive-popup-info');info.append(popupTile('State',label(state)));
+  const optional=(k,v)=>{if(v&&v!=='—')info.append(popupTile(k,v))};
+  optional('Type',str(x.media_type));optional('Tray',reported||(['tray-open','idle','empty','disc-ready'].includes(state)?label(state):''));optional('Device',str(x.device));
+  optional('Disc',x.disc!=null?String(x.disc):'');optional('Title',title===labelText?'':title);optional('Artist / Author',str(x.creator)||str(x.artist)||str(x.author));optional('Narrator',str(x.narrator));optional('Barcode',str(x.barcode)||str(x.upc));optional('Rip health',str(x.rip_health)||str(x.health_label));optional('Read speed',speed(x.read_speed));optional('Elapsed',age(x.elapsed_seconds));optional('Estimated remaining',age(x.eta_seconds));optional('Estimated total',age(x.estimated_total_seconds));optional('Latest update',stamp(x.updated_at));rows.append(info);
+  if(x.last_job&&!busy){const job=x.last_job, last=e('div','drive-popup-note');last.append(e('strong','','Last rip: '),e('span','',[mediaTitle(job),label(job.state),job.finished_at&&stamp(job.finished_at*1000),n(job.elapsed_seconds)?age(job.elapsed_seconds):''].filter(Boolean).join(' · ')));rows.append(last);}
+  const message=str(x.error)||str(x.message);if(message)rows.append(e('div','drive-popup-note',message));
+  const actions=e('div','drive-popup-actions'), less=e('div','popup-secondary-actions');
+  const action=(key,text,style,click,disabled=false)=>{const button=b(text,'drive-popup-btn '+style,click);button.dataset.popupAction=key;button.disabled=disabled;return button};
+  if(!busy&&trayControls(x))actions.append(action('add',['complete','completed'].includes(state)?'Rip another disc':'Add Disc','primary-action popup-primary',()=>openWizard(letter)));
   if(trayControls(x)&&!busy){
-   const tray=b(state==='disc-ready'?'Eject disc':'Open tray','drive-popup-btn warning-action',()=>act(letter,'eject'));tray.disabled=actionPending;less.append(tray);
-   const close=b('Close tray','drive-popup-btn warning-action',()=>act(letter,'close'));close.disabled=actionPending;less.append(close);}
-  less.append(b('Close','drive-popup-btn dismiss-action',closeDrive));actions.append(less);
-  put(id('genericModalBody'),rows,actions);id('genericModal').classList.remove('hidden');q('#genericModal .close-btn').focus();
+   less.append(action('eject',['disc-ready','ready','loaded','complete','completed'].includes(state)?'Eject disc':'Open tray','warning-action',()=>act(letter,'eject'),actionPending||state==='tray-open'));
+   if(!['complete','completed','failed','error','cancelled'].includes(state))less.append(action('close','Close tray','',()=>act(letter,'close'),actionPending));}
+  if(busy)less.append(action('cancel','Cancel rip','danger-action',()=>act(letter,'cancel'),!trayControls(x)||actionPending||state==='cancelling'));
+  less.append(action('dismiss','Close','dismiss-action',()=>closeDrive()));
+  actions.append(less);
+  put(content,rows,actions);
+  if(focus)for(const button of [...actions.children,...less.children])if(button.dataset.popupAction===focus&&!button.disabled)button.focus({preventScroll:true});
  }
- function closeDrive(restore=true){id('genericModal').classList.add('hidden');selected='';if(restore)lastOverlayFocus?.focus();}
+ function openDrive(letter){
+  if(!L.includes(letter))return;
+  if(!selected)lastOverlayFocus=document.activeElement;
+  selected=letter;renderDrive(letter);id('genericModal').classList.remove('hidden');q('#genericModal .close-btn').focus();
+ }
+ function closeDrive(restore=true){id('genericModal').classList.add('hidden');selected='';lastDetail='';if(restore)lastOverlayFocus?.focus();}
  function openWizard(letter){
-  closeDrive(false);closeMenu();const dialog=id('addDiscWizard'), frame=id('wizardFrame');frame.src='/scan?embedded=1'+(L.includes(letter)?'&drive='+letter:'');if(!dialog.open)dialog.showModal();id('closeWizard').focus();
+  wizardReturn={el:selected?lastOverlayFocus:document.activeElement,drive:L.includes(letter)?letter:''};closeDrive(false);closeMenu();const dialog=id('addDiscWizard'), frame=id('wizardFrame');frame.src='/scan?embedded=1'+(L.includes(letter)?'&drive='+letter:'');if(!dialog.open)dialog.showModal();id('closeWizard').focus();
  }
  const closeWizard=()=>{const d=id('addDiscWizard');if(d.open)d.close()};
- id('addDiscWizard').addEventListener('close',()=>{id('wizardFrame').removeAttribute('src');id('addDisc').focus();refresh();});
+ id('addDiscWizard').addEventListener('close',()=>{id('wizardFrame').removeAttribute('src');const returnTo=wizardReturn?.drive?q('.drive[data-drive="'+wizardReturn.drive+'"]'):wizardReturn?.el;(returnTo||id('addDisc')).focus();wizardReturn=null;refresh();});
  addEventListener('message',evt=>{if(evt.origin===location.origin&&evt.source===id('wizardFrame').contentWindow&&['wyse-wizard-close','rip-wizard-close'].includes(evt.data?.type))closeWizard()});
  async function act(letter,action){
   if(actionPending||!L.includes(letter)||!['eject','close','cancel'].includes(action))return;
   if(!confirm((action==='cancel'?'Cancel the rip in':action==='eject'?'Eject':'Close')+' drive '+letter+'?'))return;
-  const note=id('liveReport');actionPending=true;note.hidden=false;note.textContent='Sending command to drive '+letter+'…';
+  const note=id('liveReport');actionPending=true;renderDrive(letter);note.hidden=false;note.textContent='Sending command to drive '+letter+'…';
   try{const r=await fetch('/api/rip-node/drives/'+letter+'/'+action,{method:'POST',credentials:'same-origin',signal:AbortSignal.timeout(8000)});if(!r.ok)throw Error(r.status===409?'Drive is busy or changed state.':'Drive rejected that command.');note.textContent='Command accepted for drive '+letter+'.'}
   catch(x){note.textContent=x.name==='TimeoutError'?'No response. Check the drive before trying again.':x.message}
-  finally{actionPending=false;await refresh();if(selected===letter)openDrive(letter);setTimeout(()=>{note.hidden=true},4000);}
+  finally{actionPending=false;await refresh();if(selected===letter)renderDrive(letter);setTimeout(()=>{note.hidden=true},4000);}
  }
  function settingsContent(){
   const d=groups.find(g=>g[0]===settingsPage)||groups[0];id('drawerTitle').textContent=d[2];
-  const out=id('settingsContent');
+  const out=id('settingsContent'), crumbs=id('settingsBreadcrumbs');
+  if(settingsPage==='home')put(crumbs);else put(crumbs,b('Settings','',()=>openSettings('home')),e('span','','›'),e('span','',d[2]));
   if(settingsPage==='home'){
-   const cards=e('div','settings-home-cards');for(const [k,i,t,s] of groups.slice(1)){const c=b('','settings-home-card',()=>openSettings(k)),copy=e('span');copy.append(e('strong','',t),e('small','',s));c.append(e('span','settings-category-icon',i),copy,e('span','','›'));cards.append(c)}
-   put(out,e('p','settings-home-intro','Choose a setting to manage Rip Remote.'),cards);
+   put(crumbs,e('span','','Settings'),e('span','','›'),e('span','','Dashboard'));
+   const size=e('div','grid-stepper-list'), cols=draft.columns||(innerWidth<=1000?1:innerWidth<=1450?2:4), rows=Math.max(draft.rows,Math.ceil(4/cols));
+   const step=(key,name,count)=>{const line=e('div','grid-stepper-row'),buttons=e('div','grid-stepper');
+    const move=(delta)=>{const v=count+delta;draft[key]=v;if(key==='rows'&&cols*v<4)draft.columns=Math.ceil(4/v);if(key==='columns'&&rows*v<4)draft.rows=Math.ceil(4/v);settingsContent();dirty()};
+    const minus=b('−','stepper-btn',()=>move(-1)),plus=b('+','stepper-btn',()=>move(1));minus.disabled=count<=1;plus.disabled=count>=4;
+    minus.setAttribute('aria-label','Fewer '+name.toLowerCase());plus.setAttribute('aria-label','More '+name.toLowerCase());
+    buttons.append(minus,e('strong','',String(count)),plus);line.append(e('span','',name),buttons);return line};
+   size.append(step('columns','Columns',cols),step('rows','Rows',rows),e('p','note',String(cols*rows)+' cells · 4 physical drives'),b('Automatic grid','secondary',()=>{draft.columns=0;draft.rows=0;settingsContent();dirty()}));
+   const placement=draft.order.map((drive,i)=>{const line=e('label','settings-input-field','Position '+(i+1)),pick=e('select');for(const k of L){const opt=e('option','','Drive '+k);opt.value=k;pick.append(opt)}pick.value=drive;
+    pick.addEventListener('change',()=>{const j=draft.order.indexOf(pick.value);if(j<0||i===j)return;const order=[...draft.order];[order[i],order[j]]=[order[j],order[i]];draft.order=order;settingsContent();dirty()});line.append(pick);return line});
+   put(out,group('Dashboard',e('p','note','Arrange the drive grid exactly as it appears on the main screen.'),e('strong','','Grid size'),size),group('Tile placement',...placement));
   }else if(settingsPage==='appearance'){
    const select=(label,values,key,parse=x=>x)=>{const line=e('label','settings-input-field',label),s=e('select');for(const [value,text] of values){const o=e('option','',text);o.value=value;s.append(o)}s.value=draft[key];s.addEventListener('change',()=>{draft[key]=parse(s.value);dirty()});line.append(s);return line};
-   const layout=select('Dashboard columns',[[0,'Automatic'],[1,'One'],[2,'Two'],[3,'Three'],[4,'Four']],'columns',Number);
+   
    const theme=select('Theme',[['light','Light'],['dark','Dark'],['system','System']],'theme');
    const gap=select('Tile spacing',[[60,'Compact'],[100,'Standard'],[140,'Wide']],'spacing',Number);
-   put(out,group('Appearance',theme),group('Dashboard layout',layout,gap));
+   put(out,group('Appearance',theme),group('Dashboard layout',gap));
   }else if(settingsPage==='drives'){
    const set=ds().map(x=>{const row=e('div','setting-row');row.append(detail('Drive '+x.id,str(x.device)||'No device reported'));row.append(b('Details','secondary',()=>openDrive(x.id)));return row});
    put(out,group('Drive mapping',e('p','note','The A–D assignments come from the Wyse’s physical port configuration.'),...set));
@@ -1784,7 +1819,7 @@ html[data-theme] .drive.ripping .progress-pct,html[data-theme] .drive.complete .
  id('settingsSearch').addEventListener('input',ev=>{const term=ev.target.value.trim().toLowerCase(),panel=id('settingsSearchPanel');panel.classList.toggle('hidden',!term);if(!term)return;const matched=groups.slice(1).filter(g=>(g[2]+' '+g[3]).toLowerCase().includes(term));id('settingsSearchStatus').textContent=matched.length?matched.length+' result(s)':'No matching settings';put(id('settingsSearchResults'),...matched.map(([k,i,t])=>b(i+' '+t,'settings-search-result',()=>openSettings(k))));});
  id('settingsBackHeader').addEventListener('click',()=>settingsPage==='home'?goto('dashboard'):openSettings('home'));
  id('settingsDiscard').addEventListener('click',()=>{draft={...prefs};settingsContent();dirty();});
- id('settingsApply').addEventListener('click',()=>{prefs=normalize(draft);try{localStorage.setItem('wyse-rip-legacy-appearance',JSON.stringify(prefs))}catch{}layout();dirty();});
+ id('settingsApply').addEventListener('click',()=>{prefs=normalize(draft);try{localStorage.setItem('wyse-rip-legacy-appearance',JSON.stringify(prefs))}catch{}layout();redraw();dirty();});
  function view(v){
   page=['dashboard','stats','settings'].includes(v)?v:'dashboard';
   for(const [k,n] of [['dashboard','driveGrid'],['stats','archiveOverlay'],['settings','overlay']])id(n).classList.toggle('hidden',page!==k);
